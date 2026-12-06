@@ -1,0 +1,21 @@
+[Unit]
+Description=selfbox relay (MBX v1)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=selfbox
+Group=selfbox
+EnvironmentFile=/opt/selfbox/relayd.env
+ExecStart=/opt/selfbox/bin/relayd serve
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/selfbox/data
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

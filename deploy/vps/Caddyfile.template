@@ -1,0 +1,31 @@
+{
+	admin off
+	http_port 80
+	https_port 8480
+	auto_https disable_redirects
+	servers {
+		protocols h1 h2
+	}
+}
+
+__HOST__:8480 {
+	tls {
+		issuer acme {
+			disable_tlsalpn_challenge
+		}
+	}
+	handle /__SLUG__/v1/* {
+		request_body {
+			max_size 9MB
+		}
+		reverse_proxy 127.0.0.1:18080 {
+			flush_interval -1
+		}
+	}
+	handle /healthz {
+		reverse_proxy 127.0.0.1:18080
+	}
+	handle {
+		respond 404
+	}
+}

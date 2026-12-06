@@ -1,0 +1,43 @@
+name: selfbox
+description: "Files and texts between my own devices (LAN + own VPS relay)."
+publish_to: 'none'
+# version: <semver>+<build number>. Android versionCode = build number.
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.2
+
+# Pin exact versions (AGENTS.md §5). Why each one is here: see docs/DEPENDENCIES.md.
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  material_ui: 1.12.0
+  flutter_riverpod: 3.5.0
+  go_router: 18.1.5
+  intl: 0.20.3
+  cryptography_plus: 3.0.0
+  crypto: 3.0.8
+  drift: 2.35.4
+  drift_flutter: 0.3.1
+  flutter_secure_storage: 11.2.0
+  file_picker: 13.4.1
+  mobile_scanner: 7.5.0
+  pretty_qr_code: 3.6.0
+  open_filex: 5.0.0
+  path_provider: 2.1.6
+  desktop_drop: ^0.8.0
+
+dev_dependencies:
+  integration_test:
+    sdk: flutter
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  drift_dev: 2.35.3
+  build_runner: 2.17.1
+
+flutter:
+  uses-material-design: true
+  generate: true

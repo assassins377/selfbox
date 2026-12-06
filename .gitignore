@@ -1,0 +1,51 @@
+# Build output
+**/build/
+**/bin/
+**/.dart_tool/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/.pub-cache/
+**/.pub/
+**/coverage/
+*.apk
+*.aab
+*.ipa
+*.symbols
+*.map.json
+
+# IDEs
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.DS_Store
+
+# Android / Gradle
+**/.gradle/
+**/local.properties
+**/GeneratedPluginRegistrant.java
+**/.cxx/
+captures/
+
+# NEVER commit secrets, tokens, keystores
+**/.env
+**/.env.*
+!identity.env
+**/key.properties
+**/*.keystore
+**/*.jks
+**/*.p12
+**/relay.sqlite*
+
+# Go
+server/bin/
+*.exe
+*.test
+*.out
+
+# Local VPS / docker volumes
+deploy/.env
+
+# Local relay data dir used when running relayd on the host
+server/data/

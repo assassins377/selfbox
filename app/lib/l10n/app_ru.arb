@@ -1,0 +1,141 @@
+{
+  "@@locale": "ru",
+  "navChat": "Чат",
+  "navDevices": "Устройства",
+  "navSettings": "Настройки",
+  "threadAll": "Все устройства",
+  "threadAllSubtitle": "Всё, что отправлено на все ваши устройства",
+  "chatEmpty": "Сообщений пока нет.\nНастройте устройство, чтобы начать.",
+  "composerDisabledHint": "Настройте пространство, чтобы отправлять",
+  "attach": "Прикрепить",
+  "send": "Отправить",
+  "thisDevice": "Это устройство",
+  "pairDevice": "Добавить устройство",
+  "relayServer": "Релей-сервер (VPS)",
+  "settingsTheme": "Тема",
+  "themeSystem": "Системная",
+  "themeLight": "Светлая",
+  "themeDark": "Тёмная",
+  "settingsLanguage": "Язык",
+  "languageSystem": "Системный",
+  "about": "О приложении",
+  "aboutBody": "{app} {version} · протокол MBX v{proto}",
+  "aliasLocalOnly": "Показывается на этом устройстве; другие видят имя, заданное при подключении.",
+  "bootstrapToken": "Токен создания (relayd bootstrap-token)",
+  "cancel": "Отмена",
+  "chatEmptyPaired": "Сообщений пока нет.\nОтправьте текст или файл на все свои устройства.",
+  "close": "Закрыть",
+  "composerHint": "Сообщение",
+  "copied": "Скопировано",
+  "copy": "Копировать",
+  "copyLink": "Копировать ссылку",
+  "createAction": "Создать пространство",
+  "createHelp": "Только для первого устройства: нужен адрес вашего relay и одноразовый токен с сервера.",
+  "createSpace": "Новое",
+  "deviceName": "Имя устройства",
+  "devicesInSpace": "Устройства в пространстве",
+  "download": "Скачать",
+  "errForbidden": "Relay отклонил запрос (неверный или использованный токен?)",
+  "errInviteUsed": "Приглашение уже использовано или истекло. Создайте новое.",
+  "errNetwork": "Ошибка сети",
+  "errRelay": "Ошибка relay",
+  "fileGeneric": "Файл",
+  "inviteHelp": "Отсканируйте новым устройством или передайте ему ссылку. Одноразовая, 15 минут. Ссылка содержит ключ пространства — передавайте только своим устройствам.",
+  "itemDeleted": "Удалено",
+  "joinAction": "Подключиться",
+  "joinExisting": "Подключить",
+  "joinHelp": "На уже настроенном устройстве откройте «Устройства → Добавить устройство», затем отсканируйте QR или вставьте ссылку.",
+  "lastSeen": "был {time}",
+  "leaveSpace": "Выйти из пространства на этом устройстве",
+  "leaveWarning": "Ключи удаляются с этого устройства, история остаётся локально. Чтобы вернуться, понадобится новое приглашение.",
+  "onboardingTitle": "Настройка selfbox",
+  "onboardingBody": "Ваши устройства делят одно зашифрованное пространство. Relay видит только шифротекст.",
+  "open": "Открыть",
+  "pairingLink": "Ссылка подключения",
+  "paste": "Вставить",
+  "proxy": "Прокси",
+  "proxyHelp": "Только для трафика relay. http://host:port или socks5://host:port (например, локальный inbound v2rayN / Hiddify).",
+  "proxyOptional": "Прокси (необязательно)",
+  "recoveryHelp": "Резервная копия ключа пространства",
+  "recoveryKey": "Ключ восстановления",
+  "recoveryWarning": "Любой с этим ключом прочитает всё в пространстве. Храните офлайн.",
+  "refresh": "Обновить",
+  "relayUnavailable": "Relay недоступен — сообщения ждут в очереди",
+  "relayUrl": "Адрес relay",
+  "retry": "Повторить",
+  "revokeDevice": "Отключить устройство",
+  "revokeWarning": "{name} потеряет доступ к relay. (Ключ пространства пока не меняется.)",
+  "revoked": "отключено",
+  "save": "Сохранить",
+  "saveAs": "Сохранить как…",
+  "savedAt": "Сохранено: {path}",
+  "scanQr": "Сканировать QR",
+  "setupAction": "Настроить устройства",
+  "stateFailed": "Ошибка",
+  "stateQueued": "В очереди",
+  "tapToDownload": "нажмите, чтобы скачать",
+  "joinByQr": "Подключить по QR",
+  "modeLink": "Ссылка",
+  "pairQrHelp": "Это устройство покажет QR. На уже настроенном устройстве откройте «Устройства → Добавить устройство → Сканировать QR нового устройства» (или введите код вручную).",
+  "pairQrShow": "Показать QR",
+  "pairWaiting": "Ждём подтверждения на другом устройстве…",
+  "pairManualCode": "Код для ввода вручную",
+  "pairVerify": "Код подтверждения",
+  "pairVerifyHelp": "Он должен совпасть с кодом на другом устройстве. Если не совпал — отмените.",
+  "pairExpiresIn": "Действует ещё {time}",
+  "@pairExpiresIn": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "pairExpired": "Время вышло. Покажите QR заново.",
+  "addDeviceScan": "Сканировать QR нового устройства",
+  "addDeviceCode": "Ввести код нового устройства",
+  "addDeviceInvite": "Показать приглашение (QR или ссылка)",
+  "pairEnterCode": "Код нового устройства",
+  "pairLookup": "Продолжить",
+  "pairConfirmTitle": "Подключить это устройство?",
+  "pairConfirmBody": "«{name}» получит доступ ко всему в этом пространстве.",
+  "@pairConfirmBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pairConfirmCodeHelp": "Убедитесь, что код такой же, как на новом устройстве.",
+  "pairConfirm": "Подтвердить",
+  "pairDone": "Устройство «{name}» подключено",
+  "@pairDone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pairErrBadCode": "Неверный или нечитаемый код.",
+  "pairErrNotFound": "Заявка не найдена или истекла. Покажите QR на новом устройстве заново.",
+  "pairErrAnswered": "Эта заявка уже обработана.",
+  "pairErrOtherRelay": "Новое устройство использует другой relay.",
+  "pairErrCorrupt": "Ответ не удалось проверить. Начните заново.",
+  "searchHint": "Поиск",
+  "searchNoResults": "Ничего не найдено",
+  "dayToday": "Сегодня",
+  "dayYesterday": "Вчера",
+  "devicesCount": "Устройств: {n}",
+  "@devicesCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "statusOnline": "в сети",
+  "statusOffline": "не в сети",
+  "dropFiles": "Отпустите файлы, чтобы отправить",
+  "menu": "Меню",
+  "toBottom": "К последним",
+  "you": "Вы"
+}

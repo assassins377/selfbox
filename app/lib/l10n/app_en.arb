@@ -1,0 +1,175 @@
+{
+  "@@locale": "en",
+  "navChat": "Chat",
+  "navDevices": "Devices",
+  "navSettings": "Settings",
+  "threadAll": "All devices",
+  "threadAllSubtitle": "Everything sent to all of your devices",
+  "chatEmpty": "No messages yet.\nSet up this device to start.",
+  "composerDisabledHint": "Set up a space to start sending",
+  "attach": "Attach",
+  "send": "Send",
+  "thisDevice": "This device",
+  "pairDevice": "Add a device",
+  "relayServer": "Relay server (VPS)",
+  "settingsTheme": "Theme",
+  "themeSystem": "System",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "settingsLanguage": "Language",
+  "languageSystem": "System",
+  "about": "About",
+  "aboutBody": "{app} {version} · protocol MBX v{proto}",
+  "@aboutBody": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      },
+      "version": {
+        "type": "String"
+      },
+      "proto": {
+        "type": "int"
+      }
+    }
+  },
+  "aliasLocalOnly": "Shown on this device; other devices see the name chosen at pairing.",
+  "bootstrapToken": "Bootstrap token (from relayd bootstrap-token)",
+  "cancel": "Cancel",
+  "chatEmptyPaired": "No messages yet.\nSend a text or a file to all your devices.",
+  "close": "Close",
+  "composerHint": "Message",
+  "copied": "Copied",
+  "copy": "Copy",
+  "copyLink": "Copy link",
+  "createAction": "Create space",
+  "createHelp": "First device only: needs your relay URL and a one-time bootstrap token from the server.",
+  "createSpace": "New space",
+  "deviceName": "Device name",
+  "devicesInSpace": "Devices in this space",
+  "download": "Download",
+  "errForbidden": "Rejected by relay (wrong or used token?)",
+  "errInviteUsed": "This invite was already used or expired. Create a new one.",
+  "errNetwork": "Network error",
+  "errRelay": "Relay error",
+  "fileGeneric": "File",
+  "inviteHelp": "Scan with the new device or send it the link. One-time, valid 15 minutes. The link contains the space key — share only with your own devices.",
+  "itemDeleted": "Deleted",
+  "joinAction": "Join",
+  "joinExisting": "Join",
+  "joinHelp": "On a device that is already set up open Devices → Add a device, then scan its QR or paste the link.",
+  "lastSeen": "seen {time}",
+  "@lastSeen": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "leaveSpace": "Leave space on this device",
+  "leaveWarning": "Keys are deleted from this device. History stays locally. To come back you will need a new invite.",
+  "onboardingTitle": "Set up selfbox",
+  "onboardingBody": "Your devices share one encrypted space. The relay only sees ciphertext.",
+  "open": "Open",
+  "pairingLink": "Pairing link",
+  "paste": "Paste",
+  "proxy": "Proxy",
+  "proxyHelp": "Relay traffic only. http://host:port or socks5://host:port (e.g. a local v2rayN / Hiddify inbound).",
+  "proxyOptional": "Proxy (optional)",
+  "recoveryHelp": "Space key backup",
+  "recoveryKey": "Recovery key",
+  "recoveryWarning": "Anyone with this key can read everything in the space. Store it offline.",
+  "refresh": "Refresh",
+  "relayUnavailable": "Relay unavailable — messages wait in the outbox",
+  "relayUrl": "Relay URL",
+  "retry": "Retry",
+  "revokeDevice": "Revoke device",
+  "revokeWarning": "{name} will lose access to the relay. (The space key is not rotated yet.)",
+  "@revokeWarning": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "revoked": "revoked",
+  "save": "Save",
+  "saveAs": "Save as…",
+  "savedAt": "Saved: {path}",
+  "@savedAt": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "scanQr": "Scan QR",
+  "setupAction": "Set up devices",
+  "stateFailed": "Failed",
+  "stateQueued": "Queued",
+  "tapToDownload": "tap to download",
+  "joinByQr": "Connect by QR",
+  "modeLink": "Link",
+  "pairQrHelp": "This device shows a QR code. On a device that is already set up open Devices → Add a device → Scan the new device's QR (or type the code).",
+  "pairQrShow": "Show QR",
+  "pairWaiting": "Waiting for confirmation on the other device…",
+  "pairManualCode": "Code to type by hand",
+  "pairVerify": "Confirmation code",
+  "pairVerifyHelp": "It must match the code on the other device. If it does not, cancel.",
+  "pairExpiresIn": "Valid for {time}",
+  "@pairExpiresIn": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "pairExpired": "Time is up. Show the QR again.",
+  "addDeviceScan": "Scan the new device's QR",
+  "addDeviceCode": "Enter the new device's code",
+  "addDeviceInvite": "Show an invite (QR or link)",
+  "pairEnterCode": "Code of the new device",
+  "pairLookup": "Continue",
+  "pairConfirmTitle": "Add this device?",
+  "pairConfirmBody": "“{name}” will get access to everything in this space.",
+  "@pairConfirmBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pairConfirmCodeHelp": "Check that this code is the same as on the new device.",
+  "pairConfirm": "Confirm",
+  "pairDone": "“{name}” was added",
+  "@pairDone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pairErrBadCode": "Wrong or unreadable code.",
+  "pairErrNotFound": "Request not found or expired. Show the QR on the new device again.",
+  "pairErrAnswered": "This request was already answered.",
+  "pairErrOtherRelay": "The new device uses a different relay.",
+  "pairErrCorrupt": "The answer could not be verified. Start again.",
+  "searchHint": "Search",
+  "searchNoResults": "Nothing found",
+  "dayToday": "Today",
+  "dayYesterday": "Yesterday",
+  "devicesCount": "{n} devices",
+  "@devicesCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "statusOnline": "online",
+  "statusOffline": "offline",
+  "dropFiles": "Drop files to send",
+  "menu": "Menu",
+  "toBottom": "Scroll to latest",
+  "you": "You"
+}

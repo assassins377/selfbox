@@ -1,0 +1,26 @@
+# selfbox relay. Run from repo root:  docker compose -f deploy/docker-compose.yml up -d --build
+# Publishes ONLY on localhost; nginx terminates TLS on 443 (see nginx-relay.conf).
+services:
+  relayd:
+    build:
+      context: ../server
+    image: selfbox-relayd:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - relay-data:/data
+    environment:
+      RELAY_LISTEN: "0.0.0.0:8080"
+      RELAY_DATA_DIR: /data
+      RELAY_PATH_PREFIX: ${RELAY_PATH_PREFIX:-/mbx/v1}   # put a secret slug here in production
+      RELAY_TRUST_PROXY: "1"
+      SPACE_QUOTA_BYTES: ${SPACE_QUOTA_BYTES:-10737418240}
+      DEFAULT_TTL_S: ${DEFAULT_TTL_S:-604800}
+      LOG_LEVEL: info
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+volumes:
+  relay-data:
