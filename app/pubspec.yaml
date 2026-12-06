@@ -2,7 +2,7 @@ name: selfbox
 description: "Files and texts between my own devices (LAN + own VPS relay)."
 publish_to: 'none'
 # version: <semver>+<build number>. Android versionCode = build number.
-version: 0.1.1+2
+version: 0.1.3+4
 
 environment:
   sdk: ^3.14.2
@@ -41,3 +41,5 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   generate: true
+  assets:
+    - assets/tray.png

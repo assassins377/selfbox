@@ -395,4 +395,102 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lanHere => 'on LAN';
+
+  @override
+  String get bgKeep => 'Stay reachable with the screen off';
+
+  @override
+  String get bgKeepHelp =>
+      'After you open the app, it keeps receiving while the screen is off. The system may stop that after a few hours. A transfer keeps the phone awake even when this is off.';
+
+  @override
+  String get deskAutostart => 'Start at login';
+
+  @override
+  String get deskAutostartHelp => 'Opens selfbox when you sign in.';
+
+  @override
+  String get deskHide => 'Close hides to the tray';
+
+  @override
+  String get deskHideHelp =>
+      'The window hides and sync keeps running. Quit from the tray menu.';
+
+  @override
+  String get trayOpen => 'Open';
+
+  @override
+  String get trayQuit => 'Quit';
+
+  @override
+  String get trayMissing =>
+      'The tray is not available, so closing the window still quits.';
+
+  @override
+  String get diagTitle => 'Diagnostics';
+
+  @override
+  String get diagHelp => 'Network, local network and relay';
+
+  @override
+  String get diagRun => 'Check again';
+
+  @override
+  String get diagNetOffline => 'No network';
+
+  @override
+  String get diagNetVpn => 'Only a VPN is visible outbound';
+
+  @override
+  String get diagNetUp => 'Network is up';
+
+  @override
+  String get diagLanOffline => 'Local network is unavailable: no interface';
+
+  @override
+  String get diagLanVpn =>
+      'The local network is hidden by VPN. In the VPN client, enable LAN bypass: 192.168.0.0/16, 10.0.0.0/8, 172.16.0.0/12.';
+
+  @override
+  String get diagLanQuiet =>
+      'Nobody is nearby. If the router or a VPN drops multicast, set an IPv4 address in settings.';
+
+  @override
+  String diagLanPeers(int n) {
+    return 'On the local network: $n';
+  }
+
+  @override
+  String get diagLanDown => 'The local network did not start';
+
+  @override
+  String get diagRelayNone => 'Relay is not set up';
+
+  @override
+  String diagRelayOk(int n) {
+    return 'Relay answered, $n ms';
+  }
+
+  @override
+  String get diagRelayOffline => 'No route to the relay';
+
+  @override
+  String get diagRelayDns => 'The relay name does not resolve';
+
+  @override
+  String get diagRelayDown => 'The relay is not answering';
+
+  @override
+  String get diagRelayUnauthorized => 'The relay rejected the sign-in';
+
+  @override
+  String get diagRelayRevoked => 'This device is revoked';
+
+  @override
+  String get diagRelayLimited => 'The relay is limiting request rate';
+
+  @override
+  String diagLastError(String text) {
+    return 'Last error: $text';
+  }
 }

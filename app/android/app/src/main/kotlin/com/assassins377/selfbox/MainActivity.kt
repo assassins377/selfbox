@@ -1,10 +1,15 @@
 package com.assassins377.selfbox
 
+import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.net.wifi.WifiManager
+import android.os.Build
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -19,6 +24,14 @@ class MainActivity : FlutterFragmentActivity() {
     private var pending: MethodChannel.Result? = null
     private var pendingSource: String? = null
     private var multicastLock: WifiManager.MulticastLock? = null
+    private var pendingFgStatus: String? = null
+
+    private val notifyPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            val status = pendingFgStatus
+            pendingFgStatus = null
+            if (granted && status != null) launchForeground(status)
+        }
 
     private val saveAsLauncher =
         registerForActivityResult(
@@ -60,6 +73,20 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "selfbox/bg")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "start" -> {
+                        ensureForeground(call.argument<String>("status") ?: "idle")
+                        result.success(null)
+                    }
+                    "stop" -> {
+                        stopService(Intent(this, SyncService::class.java))
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "selfbox/files")
             .setMethodCallHandler { call, result ->
                 if (call.method != "saveAs") {
@@ -86,6 +113,31 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                 saveAsLauncher.launch(intent)
             }
+    }
+
+    private fun ensureForeground(status: String) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingFgStatus = status
+            notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            return
+        }
+        launchForeground(status)
+    }
+
+    private fun launchForeground(status: String) {
+        val intent = Intent(this, SyncService::class.java).apply {
+            action = SyncService.ACTION_START
+            putExtra(SyncService.EXTRA_STATUS, status)
+        }
+        try {
+            ContextCompat.startForegroundService(this, intent)
+        } catch (_: Exception) {
+            // Android rejects a foreground start from the background. The
+            // transfer itself is not cancelled.
+        }
     }
 
     private fun multicast(hold: Boolean) {

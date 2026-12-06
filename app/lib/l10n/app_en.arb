@@ -179,5 +179,55 @@
   "lanRelay": "Relay only",
   "lanAddress": "Manual LAN address",
   "lanAddressHelp": "IPv4 when multicast is blocked. Separate several with spaces.",
-  "lanHere": "on LAN"
+  "lanHere": "on LAN",
+  "bgKeep": "Stay reachable with the screen off",
+  "bgKeepHelp": "After you open the app, it keeps receiving while the screen is off. The system may stop that after a few hours. A transfer keeps the phone awake even when this is off.",
+  "deskAutostart": "Start at login",
+  "deskAutostartHelp": "Opens selfbox when you sign in.",
+  "deskHide": "Close hides to the tray",
+  "deskHideHelp": "The window hides and sync keeps running. Quit from the tray menu.",
+  "trayOpen": "Open",
+  "trayQuit": "Quit",
+  "trayMissing": "The tray is not available, so closing the window still quits.",
+  "diagTitle": "Diagnostics",
+  "diagHelp": "Network, local network and relay",
+  "diagRun": "Check again",
+  "diagNetOffline": "No network",
+  "diagNetVpn": "Only a VPN is visible outbound",
+  "diagNetUp": "Network is up",
+  "diagLanOffline": "Local network is unavailable: no interface",
+  "diagLanVpn": "The local network is hidden by VPN. In the VPN client, enable LAN bypass: 192.168.0.0/16, 10.0.0.0/8, 172.16.0.0/12.",
+  "diagLanQuiet": "Nobody is nearby. If the router or a VPN drops multicast, set an IPv4 address in settings.",
+  "diagLanPeers": "On the local network: {n}",
+  "@diagLanPeers": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "diagLanDown": "The local network did not start",
+  "diagRelayNone": "Relay is not set up",
+  "diagRelayOk": "Relay answered, {n} ms",
+  "@diagRelayOk": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "diagRelayOffline": "No route to the relay",
+  "diagRelayDns": "The relay name does not resolve",
+  "diagRelayDown": "The relay is not answering",
+  "diagRelayUnauthorized": "The relay rejected the sign-in",
+  "diagRelayRevoked": "This device is revoked",
+  "diagRelayLimited": "The relay is limiting request rate",
+  "diagLastError": "Last error: {text}",
+  "@diagLastError": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  }
 }

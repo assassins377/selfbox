@@ -9,6 +9,7 @@ import 'dart:math';
 
 import 'package:drift/drift.dart';
 
+import '../app_identity.dart';
 import '../crypto/mbx_crypto.dart';
 import '../data/app_database.dart';
 import '../protocol/codec.dart';
@@ -21,6 +22,10 @@ import '../lan/lan_route.dart';
 import '../lan/lan_server.dart';
 import '../lan/lan_service.dart';
 import '../lan/lan_client.dart';
+import '../platform/background_policy.dart';
+import '../platform/desktop_autostart.dart';
+import '../platform/desktop_channel.dart';
+import '../platform/foreground.dart';
 import '../platform/multicast_lock.dart';
 import '../protocol/pairing.dart';
 import '../relay/proxy.dart';
@@ -198,6 +203,15 @@ class SyncEngine {
   /// `auto`, `lan`, or `relay`. Loaded from kv `lan.mode`.
   String lanMode = 'auto';
 
+  /// Android: keep receiving while the screen is off. kv `bg.keep`.
+  bool keepAwake = false;
+
+  /// Linux: start this executable at login. kv `desktop.autostart`.
+  bool launchAtLogin = false;
+
+  /// Linux: the close button hides the window. kv `desktop.hide`.
+  bool hideToTray = false;
+
   Account? account;
   LanService? _lan;
   final _lanCtl = StreamController<Set<String>>.broadcast();
@@ -231,6 +245,18 @@ class SyncEngine {
   /// Device ids currently reachable on the LAN.
   Stream<Set<String>> get lanOnline => _lanCtl.stream;
 
+  /// The LAN listener is up. False when the bind failed or the engine stopped.
+  bool get lanListening => _lan != null;
+
+  /// One authenticated relay round trip, for the diagnostic screen.
+  /// Throws [RelayException] or a socket error. Does nothing useful without
+  /// an account; the caller checks that first.
+  Future<void> touchRelay() async {
+    final c = _client;
+    if (c == null) throw StateError('no relay');
+    await c.devices().timeout(const Duration(seconds: 8));
+  }
+
   // ------------------------------------------------------------ account
 
   Future<void> load() async {
@@ -239,6 +265,9 @@ class SyncEngine {
     account = Account.fromJson(jsonDecode(s) as Map<String, dynamic>);
     await _open();
     lanMode = LanMode.parse(await db.getKv('lan.mode')).wire;
+    keepAwake = (await db.getKv('bg.keep')) == '1';
+    launchAtLogin = (await db.getKv('desktop.autostart')) == '1';
+    hideToTray = (await db.getKv('desktop.hide')) == '1';
     await db.recoverAfterRestart();
   }
 
@@ -727,6 +756,26 @@ class SyncEngine {
     await db.setKv('lan.mode', lanMode);
   }
 
+  Future<void> setKeepAwake(bool value) async {
+    keepAwake = value;
+    await db.setKv('bg.keep', value ? '1' : '0');
+    await _syncForeground();
+  }
+
+  Future<void> setLaunchAtLogin(bool value) async {
+    launchAtLogin = value;
+    await db.setKv('desktop.autostart', value ? '1' : '0');
+    await applyAutostart(enabled: value, appId: kAppId, name: kAppName);
+  }
+
+  /// Hiding sticks only when the tray icon exists. Otherwise the close button
+  /// still quits, and the saved flag stays off.
+  Future<void> setHideToTray(bool value) async {
+    final applied = await setHideOnClose(value);
+    hideToTray = value && applied;
+    await db.setKv('desktop.hide', hideToTray ? '1' : '0');
+  }
+
   /// Comma or space separated IPv4 addresses to probe when multicast is blocked.
   Future<void> setLanManual(String raw) async {
     final hosts = raw
@@ -840,11 +889,23 @@ class SyncEngine {
   void _beginTransfer(String id) {
     _activeTransfers.add(id);
     _cancel.remove(id);
+    unawaited(_syncForeground());
   }
 
   void _endTransfer(String id) {
     _activeTransfers.remove(id);
     _cancel.remove(id);
+    unawaited(_syncForeground());
+  }
+
+  Future<void> _syncForeground() async {
+    final active = _activeTransfers.isNotEmpty;
+    await setAndroidForeground(
+      hold:
+          _running &&
+          holdForeground(keepAwake: keepAwake, transferActive: active),
+      status: active ? 'transfer' : 'idle',
+    );
   }
 
   Future<void> retry(String id) async {
@@ -1384,11 +1445,13 @@ class SyncEngine {
     _outboxLoop = _runOutbox();
     _rxLoop = _runRx();
     unawaited(_startLan());
+    unawaited(_syncForeground());
   }
 
   Future<void> stop() async {
     if (!_running) return;
     _running = false;
+    unawaited(_syncForeground());
     _rxStop?.complete();
     _kickOutbox();
     await _lan?.stop();

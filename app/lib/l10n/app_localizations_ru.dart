@@ -396,4 +396,102 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get lanHere => 'в локальной сети';
+
+  @override
+  String get bgKeep => 'На связи при выключенном экране';
+
+  @override
+  String get bgKeepHelp =>
+      'После открытия приложения оно принимает сообщения, пока экран выключен. Система может остановить это через несколько часов. Передача и так не даёт телефону уснуть.';
+
+  @override
+  String get deskAutostart => 'Запускать при входе';
+
+  @override
+  String get deskAutostartHelp => 'Открывает selfbox вместе с сессией.';
+
+  @override
+  String get deskHide => 'Закрытие сворачивает в трей';
+
+  @override
+  String get deskHideHelp =>
+      'Окно прячется, обмен продолжается. Выход — из меню трея.';
+
+  @override
+  String get trayOpen => 'Открыть';
+
+  @override
+  String get trayQuit => 'Выход';
+
+  @override
+  String get trayMissing =>
+      'Трей не поднялся, окно по-прежнему закрывает приложение.';
+
+  @override
+  String get diagTitle => 'Диагностика';
+
+  @override
+  String get diagHelp => 'Сеть, локальная сеть и релей';
+
+  @override
+  String get diagRun => 'Проверить снова';
+
+  @override
+  String get diagNetOffline => 'Нет сети';
+
+  @override
+  String get diagNetVpn => 'Наружу виден только VPN';
+
+  @override
+  String get diagNetUp => 'Сеть есть';
+
+  @override
+  String get diagLanOffline => 'Локальная сеть недоступна: нет интерфейса';
+
+  @override
+  String get diagLanVpn =>
+      'Локальная сеть перекрыта VPN. В клиенте VPN включите обход локальных сетей: 192.168.0.0/16, 10.0.0.0/8, 172.16.0.0/12.';
+
+  @override
+  String get diagLanQuiet =>
+      'Рядом никого нет. Если multicast режет роутер или VPN, укажите IPv4 в настройках.';
+
+  @override
+  String diagLanPeers(int n) {
+    return 'В локальной сети: $n';
+  }
+
+  @override
+  String get diagLanDown => 'Локальная сеть не запустилась';
+
+  @override
+  String get diagRelayNone => 'Релей не настроен';
+
+  @override
+  String diagRelayOk(int n) {
+    return 'Релей отвечает, $n мс';
+  }
+
+  @override
+  String get diagRelayOffline => 'До релея нет маршрута';
+
+  @override
+  String get diagRelayDns => 'Имя релея не находится';
+
+  @override
+  String get diagRelayDown => 'Релей не отвечает';
+
+  @override
+  String get diagRelayUnauthorized => 'Релей отклонил вход';
+
+  @override
+  String get diagRelayRevoked => 'Это устройство отозвано';
+
+  @override
+  String get diagRelayLimited => 'Релей ограничил частоту запросов';
+
+  @override
+  String diagLastError(String text) {
+    return 'Последняя ошибка: $text';
+  }
 }

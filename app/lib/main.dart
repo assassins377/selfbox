@@ -9,6 +9,7 @@ import 'app.dart';
 import 'core/platform_secret_store.dart';
 import 'core/sync_engine.dart';
 import 'data/app_database.dart';
+import 'platform/desktop_shell.dart';
 import 'ui/providers.dart';
 
 Future<Directory> _downloadDir(Directory support) async {
@@ -50,7 +51,7 @@ Future<void> main() async {
   runApp(
     ProviderScope(
       overrides: [engineProvider.overrideWithValue(engine)],
-      child: const SelfboxApp(),
+      child: const DesktopHost(child: SelfboxApp()),
     ),
   );
 }

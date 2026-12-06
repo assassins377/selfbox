@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,6 +8,7 @@ import '../../l10n/app_localizations.dart';
 import '../../protocol/constants.dart';
 import '../providers.dart';
 import '../settings_controller.dart';
+import 'diag_page.dart';
 
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
@@ -18,6 +21,7 @@ class SettingsPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(l.navSettings)),
       body: ListView(
+        key: const Key('settings-list'),
         children: [
           ListTile(
             leading: const Icon(Icons.brightness_6_outlined),
@@ -58,6 +62,18 @@ class SettingsPage extends ConsumerWidget {
             ),
           ),
           if (ref.watch(accountProvider) != null) const _LanSettings(),
+          const _RuntimeSettings(),
+          ListTile(
+            key: const Key('open-diag'),
+            leading: const Icon(Icons.troubleshoot_outlined),
+            title: Text(l.diagTitle),
+            subtitle: Text(l.diagHelp),
+            onTap: () {
+              Navigator.of(
+                context,
+              ).push(MaterialPageRoute<void>(builder: (_) => const DiagPage()));
+            },
+          ),
           const Divider(),
           ListTile(
             leading: const Icon(Icons.info_outline),
@@ -127,6 +143,66 @@ class _LanSettingsState extends ConsumerState<_LanSettings> {
             onSubmitted: engine.setLanManual,
           ),
         ),
+      ],
+    );
+  }
+}
+
+class _RuntimeSettings extends ConsumerStatefulWidget {
+  const _RuntimeSettings();
+
+  @override
+  ConsumerState<_RuntimeSettings> createState() => _RuntimeSettingsState();
+}
+
+class _RuntimeSettingsState extends ConsumerState<_RuntimeSettings> {
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final engine = ref.watch(engineProvider);
+    return Column(
+      children: [
+        if (Platform.isAndroid)
+          SwitchListTile(
+            key: const Key('bg-keep'),
+            secondary: const Icon(Icons.stay_current_portrait),
+            title: Text(l.bgKeep),
+            subtitle: Text(l.bgKeepHelp),
+            value: engine.keepAwake,
+            onChanged: (v) async {
+              await engine.setKeepAwake(v);
+              if (mounted) setState(() {});
+            },
+          ),
+        if (Platform.isLinux) ...[
+          SwitchListTile(
+            key: const Key('desk-autostart'),
+            secondary: const Icon(Icons.login),
+            title: Text(l.deskAutostart),
+            subtitle: Text(l.deskAutostartHelp),
+            value: engine.launchAtLogin,
+            onChanged: (v) async {
+              await engine.setLaunchAtLogin(v);
+              if (mounted) setState(() {});
+            },
+          ),
+          SwitchListTile(
+            key: const Key('desk-hide'),
+            secondary: const Icon(Icons.desktop_windows_outlined),
+            title: Text(l.deskHide),
+            subtitle: Text(l.deskHideHelp),
+            value: engine.hideToTray,
+            onChanged: (v) async {
+              final messenger = ScaffoldMessenger.of(context);
+              await engine.setHideToTray(v);
+              if (!mounted) return;
+              setState(() {});
+              if (v && !engine.hideToTray) {
+                messenger.showSnackBar(SnackBar(content: Text(l.trayMissing)));
+              }
+            },
+          ),
+        ],
       ],
     );
   }

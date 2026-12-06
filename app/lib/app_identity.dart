@@ -12,4 +12,4 @@ const String kAppName = 'selfbox';
 const String kAppId = 'com.assassins377.selfbox';
 
 /// App version shown in "About" (keep in sync with pubspec.yaml `version`).
-const String kAppVersion = '0.1.1';
+const String kAppVersion = '0.1.3';

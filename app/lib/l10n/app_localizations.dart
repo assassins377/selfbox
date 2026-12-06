@@ -802,6 +802,180 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'on LAN'**
   String get lanHere;
+
+  /// No description provided for @bgKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Stay reachable with the screen off'**
+  String get bgKeep;
+
+  /// No description provided for @bgKeepHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'After you open the app, it keeps receiving while the screen is off. The system may stop that after a few hours. A transfer keeps the phone awake even when this is off.'**
+  String get bgKeepHelp;
+
+  /// No description provided for @deskAutostart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start at login'**
+  String get deskAutostart;
+
+  /// No description provided for @deskAutostartHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens selfbox when you sign in.'**
+  String get deskAutostartHelp;
+
+  /// No description provided for @deskHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Close hides to the tray'**
+  String get deskHide;
+
+  /// No description provided for @deskHideHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'The window hides and sync keeps running. Quit from the tray menu.'**
+  String get deskHideHelp;
+
+  /// No description provided for @trayOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get trayOpen;
+
+  /// No description provided for @trayQuit.
+  ///
+  /// In en, this message translates to:
+  /// **'Quit'**
+  String get trayQuit;
+
+  /// No description provided for @trayMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'The tray is not available, so closing the window still quits.'**
+  String get trayMissing;
+
+  /// No description provided for @diagTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Diagnostics'**
+  String get diagTitle;
+
+  /// No description provided for @diagHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Network, local network and relay'**
+  String get diagHelp;
+
+  /// No description provided for @diagRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Check again'**
+  String get diagRun;
+
+  /// No description provided for @diagNetOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'No network'**
+  String get diagNetOffline;
+
+  /// No description provided for @diagNetVpn.
+  ///
+  /// In en, this message translates to:
+  /// **'Only a VPN is visible outbound'**
+  String get diagNetVpn;
+
+  /// No description provided for @diagNetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Network is up'**
+  String get diagNetUp;
+
+  /// No description provided for @diagLanOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Local network is unavailable: no interface'**
+  String get diagLanOffline;
+
+  /// No description provided for @diagLanVpn.
+  ///
+  /// In en, this message translates to:
+  /// **'The local network is hidden by VPN. In the VPN client, enable LAN bypass: 192.168.0.0/16, 10.0.0.0/8, 172.16.0.0/12.'**
+  String get diagLanVpn;
+
+  /// No description provided for @diagLanQuiet.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody is nearby. If the router or a VPN drops multicast, set an IPv4 address in settings.'**
+  String get diagLanQuiet;
+
+  /// No description provided for @diagLanPeers.
+  ///
+  /// In en, this message translates to:
+  /// **'On the local network: {n}'**
+  String diagLanPeers(int n);
+
+  /// No description provided for @diagLanDown.
+  ///
+  /// In en, this message translates to:
+  /// **'The local network did not start'**
+  String get diagLanDown;
+
+  /// No description provided for @diagRelayNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Relay is not set up'**
+  String get diagRelayNone;
+
+  /// No description provided for @diagRelayOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Relay answered, {n} ms'**
+  String diagRelayOk(int n);
+
+  /// No description provided for @diagRelayOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'No route to the relay'**
+  String get diagRelayOffline;
+
+  /// No description provided for @diagRelayDns.
+  ///
+  /// In en, this message translates to:
+  /// **'The relay name does not resolve'**
+  String get diagRelayDns;
+
+  /// No description provided for @diagRelayDown.
+  ///
+  /// In en, this message translates to:
+  /// **'The relay is not answering'**
+  String get diagRelayDown;
+
+  /// No description provided for @diagRelayUnauthorized.
+  ///
+  /// In en, this message translates to:
+  /// **'The relay rejected the sign-in'**
+  String get diagRelayUnauthorized;
+
+  /// No description provided for @diagRelayRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'This device is revoked'**
+  String get diagRelayRevoked;
+
+  /// No description provided for @diagRelayLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'The relay is limiting request rate'**
+  String get diagRelayLimited;
+
+  /// No description provided for @diagLastError.
+  ///
+  /// In en, this message translates to:
+  /// **'Last error: {text}'**
+  String diagLastError(String text);
 }
 
 class _AppLocalizationsDelegate
