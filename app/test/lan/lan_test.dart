@@ -1,0 +1,228 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:selfbox/crypto/mbx_crypto.dart';
+import 'package:selfbox/lan/lan_client.dart';
+import 'package:selfbox/lan/lan_discovery.dart';
+import 'package:selfbox/lan/lan_files.dart';
+import 'package:selfbox/lan/lan_hello.dart';
+import 'package:selfbox/lan/lan_route.dart';
+import 'package:selfbox/lan/lan_server.dart';
+import 'package:selfbox/protocol/codec.dart';
+import 'package:selfbox/relay/relay_client.dart';
+import 'package:selfbox/transfer/mbx_transfer.dart';
+
+void main() {
+  test(
+    'hello signature rejects a bad key, another space and a stale clock',
+    () async {
+      final id = await DeviceIdentity.generate();
+      final other = await DeviceIdentity.generate();
+      final space = 'ab' * 16;
+      final hello = await LanHello.sign(id, space, port: 18764, alias: 'pc');
+      final raw = utf8.encode(jsonEncode(hello.toJson()));
+      final ok = await readLanHello(
+        raw,
+        spaceId: space,
+        selfId: other.deviceId,
+      );
+      expect(ok.hello?.deviceId, id.deviceId);
+
+      expect(
+        (await readLanHello(raw, spaceId: space, selfId: id.deviceId)).reject,
+        LanHelloReject.self,
+      );
+      expect(
+        (await readLanHello(
+          raw,
+          spaceId: 'cd' * 16,
+          selfId: other.deviceId,
+        )).reject,
+        LanHelloReject.space,
+      );
+      final later = DateTime.now().add(const Duration(minutes: 10));
+      expect(
+        (await readLanHello(
+          raw,
+          spaceId: space,
+          selfId: other.deviceId,
+          now: later,
+        )).reject,
+        LanHelloReject.skew,
+      );
+
+      final forged = Map<String, Object?>.from(hello.toJson());
+      forged['pk'] = b64uEncode(other.publicKey);
+      expect(
+        (await readLanHello(
+          utf8.encode(jsonEncode(forged)),
+          spaceId: space,
+          selfId: 'ff' * 16,
+        )).reject,
+        LanHelloReject.pk,
+      );
+    },
+  );
+
+  test('route uses LAN only when every other device is here', () {
+    final now = DateTime.utc(2026, 12, 7, 12);
+    final live = {'a': now, 'b': now.subtract(const Duration(seconds: 30))};
+    expect(
+      lanTargets(mode: LanMode.auto, otherPeers: ['a'], live: live, now: now),
+      ['a'],
+    );
+    expect(
+      lanTargets(
+        mode: LanMode.auto,
+        otherPeers: ['a', 'b'],
+        live: live,
+        now: now,
+      ),
+      isNull,
+    );
+    expect(
+      lanTargets(
+        mode: LanMode.lan,
+        otherPeers: ['a', 'b'],
+        live: live,
+        now: now,
+      ),
+      ['a'],
+    );
+    expect(
+      lanTargets(mode: LanMode.relay, otherPeers: ['a'], live: live, now: now),
+      isNull,
+    );
+    expect(
+      lanTargets(mode: LanMode.lan, otherPeers: ['b'], live: live, now: now),
+      isEmpty,
+    );
+    expect(lanIfaceSkipped('docker0'), isTrue);
+    expect(lanIfaceSkipped('wlan0'), isFalse);
+  });
+
+  test('LAN session carries text and a file, and rejects a stranger', () async {
+    final k = randomBytes(32);
+    final spaceId = await deriveSpaceId(k);
+    final a = await DeviceIdentity.generate();
+    final b = await DeviceIdentity.generate();
+    final stranger = await DeviceIdentity.generate();
+    final spaceA = SpaceContext(kSpace: k, spaceId: spaceId, identity: a);
+    final spaceB = SpaceContext(kSpace: k, spaceId: spaceId, identity: b);
+    final tmp = await Directory.systemTemp.createTemp('mbx-lan-');
+    final inbox = Directory('${tmp.path}/inbox');
+    final downloads = Directory('${tmp.path}/in');
+    LanCommitted? got;
+    final server = LanServer(
+      directory: inbox,
+      deviceId: b.deviceId,
+      alias: () => 'phone',
+      pkFor: (id) async => id == a.deviceId ? a.publicKey : null,
+      onCommitted: (item) async => got = item,
+    );
+    await server.start(address: InternetAddress.loopbackIPv4, port: 0);
+    final client = LanClient(
+      InternetAddress.loopbackIPv4,
+      server.port,
+      identity: a,
+    );
+    try {
+      final sent = await sendText(client, spaceA, 'привет');
+      expect(sent.seq, 0);
+      final item = got!;
+      expect(item.senderId, a.deviceId);
+      final opened = await openFeedItem(spaceB, {
+        'item_id': item.itemId,
+        'sender': item.senderId,
+        'state': 'committed',
+        'seq': 0,
+        'meta': item.metaB64,
+        'chunk_count': item.chunkCount,
+        'chunk_size': item.chunkSize,
+        'cipher_size': item.cipherSize,
+      });
+      expect(opened.text, 'привет');
+
+      final src = File('${tmp.path}/note.bin');
+      await src.writeAsBytes(List<int>.generate(3000, (i) => i % 251));
+      got = null;
+      await sendFile(
+        client,
+        spaceA,
+        src,
+        stateFile: File('${tmp.path}/state.json'),
+        chunkSize: 1024,
+      );
+      final fileItem = got!;
+      final openedFile = await openFeedItem(spaceB, {
+        'item_id': fileItem.itemId,
+        'sender': fileItem.senderId,
+        'state': 'committed',
+        'seq': 0,
+        'meta': fileItem.metaB64,
+        'chunk_count': fileItem.chunkCount,
+        'chunk_size': fileItem.chunkSize,
+        'cipher_size': fileItem.cipherSize,
+      });
+      expect(openedFile.meta!['chunk_count'], greaterThan(1));
+      final out = await materializeLanFile(
+        spaceB,
+        fileItem,
+        openedFile,
+        downloads,
+      );
+      expect(await out.readAsBytes(), await src.readAsBytes());
+
+      final bad = LanClient(
+        InternetAddress.loopbackIPv4,
+        server.port,
+        identity: stranger,
+      );
+      await expectLater(
+        sendText(bad, spaceA, 'nope'),
+        throwsA(isA<RelayException>().having((e) => e.status, 'status', 403)),
+      );
+      bad.close();
+    } finally {
+      client.close();
+      await server.close();
+      await tmp.delete(recursive: true);
+    }
+  });
+
+  test('a signed hello on loopback becomes a live peer', () async {
+    final a = await DeviceIdentity.generate();
+    final b = await DeviceIdentity.generate();
+    final space = '11' * 16;
+    final probe = await RawDatagramSocket.bind(InternetAddress.loopbackIPv4, 0);
+    final port = probe.port;
+    probe.close();
+    final disc = LanDiscovery(
+      identity: b,
+      spaceId: space,
+      alias: () => 'pc',
+      httpPort: 9,
+      pkFor: (id) async => id == a.deviceId ? a.publicKey : null,
+      requireProbe: false,
+    );
+    await disc.start(bind: [InternetAddress.loopbackIPv4], udpPort: port);
+    final tx = await RawDatagramSocket.bind(InternetAddress.loopbackIPv4, 0);
+    try {
+      final hello = await LanHello.sign(a, space, port: 9, alias: 'phone');
+      final bytes = utf8.encode(jsonEncode(hello.toJson()));
+      tx.send(bytes, InternetAddress.loopbackIPv4, port);
+      LanSight? seen;
+      for (var i = 0; i < 50 && seen == null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        seen = disc.live()[a.deviceId];
+      }
+      expect(seen, isNotNull);
+      expect(seen!.alias, 'phone');
+      expect(seen.port, 9);
+    } finally {
+      tx.close();
+      await disc.stop();
+    }
+  });
+}

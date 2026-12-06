@@ -15,6 +15,13 @@ import '../protocol/codec.dart';
 import '../protocol/constants.dart';
 import '../protocol/item_id.dart';
 import '../protocol/pair_code.dart';
+import '../lan/lan_discovery.dart';
+import '../lan/lan_files.dart';
+import '../lan/lan_route.dart';
+import '../lan/lan_server.dart';
+import '../lan/lan_service.dart';
+import '../lan/lan_client.dart';
+import '../platform/multicast_lock.dart';
 import '../protocol/pairing.dart';
 import '../relay/proxy.dart';
 import '../relay/relay_client.dart';
@@ -188,7 +195,13 @@ class SyncEngine {
   final int chunkSize;
   final int longPollWait;
 
+  /// `auto`, `lan`, or `relay`. Loaded from kv `lan.mode`.
+  String lanMode = 'auto';
+
   Account? account;
+  LanService? _lan;
+  final _lanCtl = StreamController<Set<String>>.broadcast();
+  Set<String> lanNow = const {};
   SpaceContext? _space;
   RelayClient? _client;
   bool _running = false;
@@ -215,6 +228,9 @@ class SyncEngine {
   bool get hasAccount => account != null;
   String? get deviceId => account?.deviceId;
 
+  /// Device ids currently reachable on the LAN.
+  Stream<Set<String>> get lanOnline => _lanCtl.stream;
+
   // ------------------------------------------------------------ account
 
   Future<void> load() async {
@@ -222,6 +238,7 @@ class SyncEngine {
     if (s == null) return;
     account = Account.fromJson(jsonDecode(s) as Map<String, dynamic>);
     await _open();
+    lanMode = LanMode.parse(await db.getKv('lan.mode')).wire;
     await db.recoverAfterRestart();
   }
 
@@ -705,6 +722,26 @@ class SyncEngine {
     if (wasRunning) start();
   }
 
+  Future<void> setLanMode(String mode) async {
+    lanMode = LanMode.parse(mode).wire;
+    await db.setKv('lan.mode', lanMode);
+  }
+
+  /// Comma or space separated IPv4 addresses to probe when multicast is blocked.
+  Future<void> setLanManual(String raw) async {
+    final hosts = raw
+        .split(RegExp(r'[,\s]+'))
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+    await db.setKv('lan.manual', hosts.isEmpty ? null : hosts.join(','));
+    final set = _lan?.manualHosts;
+    if (set == null) return;
+    set
+      ..clear()
+      ..addAll(hosts);
+  }
+
   /// Forget the space on this device (history stays until the DB is wiped).
   Future<void> leave() async {
     await stop();
@@ -859,6 +896,7 @@ class SyncEngine {
       return;
     }
     _beginTransfer(item.id);
+    var usedLan = false;
     try {
       await db.updateItem(
         item.id,
@@ -866,8 +904,23 @@ class SyncEngine {
       );
       try {
         if (_cancel.contains(item.id)) throw TransferCancelled();
+        final lanTo = await _lanRecipients();
+        if (lanTo != null && lanTo.isEmpty) {
+          await db.deferOutbox(item.id, ob.attempts, _nowMs() + 5000, 'lan');
+          await db.updateItem(
+            item.id,
+            const ChatItemsCompanion(
+              state: Value(ItemState.queued),
+              error: Value('lan'),
+            ),
+          );
+          return;
+        }
+        usedLan = lanTo != null;
         final SendResult r;
-        if (item.kind == 'text') {
+        if (usedLan) {
+          r = await _sendOverLan(item, ob, lanTo);
+        } else if (item.kind == 'text') {
           r = await sendText(
             _client!,
             _space!,
@@ -904,7 +957,8 @@ class SyncEngine {
             ChatItemsCompanion(
               state: const Value(ItemState.sent),
               progress: const Value(1),
-              relaySeq: Value(r.seq),
+              transport: Value(usedLan ? 'lan' : 'relay'),
+              relaySeq: usedLan ? const Value<int?>(null) : Value(r.seq),
               error: const Value(null),
             ),
           );
@@ -932,7 +986,8 @@ class SyncEngine {
         }
         final permanent =
             e is FileSystemException ||
-            (e is RelayException &&
+            (!usedLan &&
+                e is RelayException &&
                 e.status >= 400 &&
                 e.status < 500 &&
                 e.status != 401 &&
@@ -1114,14 +1169,15 @@ class SyncEngine {
   /// the relay keeps the first acked_at and answers 404 after that.
   Future<void> _retryAcks() async {
     if (_client == null) return;
-    final rows = await (db.select(db.chatItems)
-          ..where((t) => t.direction.equals('in'))
-          ..where((t) => t.state.equals(ItemState.received)))
-        .get();
+    final rows =
+        await (db.select(db.chatItems)
+              ..where((t) => t.direction.equals('in'))
+              ..where((t) => t.state.equals(ItemState.received)))
+            .get();
     if (rows.isEmpty) return;
-    final known = await (db.select(db.kv)
-          ..where((t) => t.key.like('ack.%')))
-        .get();
+    final known = await (db.select(
+      db.kv,
+    )..where((t) => t.key.like('ack.%'))).get();
     final done = {for (final k in known) k.key};
     for (final row in rows) {
       if (done.contains(_ackKey(row.id))) continue;
@@ -1327,6 +1383,7 @@ class SyncEngine {
     _rxStop = Completer<void>();
     _outboxLoop = _runOutbox();
     _rxLoop = _runRx();
+    unawaited(_startLan());
   }
 
   Future<void> stop() async {
@@ -1334,6 +1391,10 @@ class SyncEngine {
     _running = false;
     _rxStop?.complete();
     _kickOutbox();
+    await _lan?.stop();
+    _lan = null;
+    lanNow = const {};
+    await setMulticastLock(false);
     await _wsSub?.cancel();
     _wsSub = null;
     await Future.wait([?_outboxLoop, ?_rxLoop].map((f) => f.catchError((_) {})))
@@ -1354,6 +1415,183 @@ class SyncEngine {
     await stop();
     _client?.close();
     await _statusCtl.close();
+    await _lanCtl.close();
+  }
+
+  Future<void> _startLan() async {
+    final space = _space;
+    final a = account;
+    if (!_running || space == null || a == null) return;
+    final lan = LanService(
+      identity: space.identity,
+      spaceId: a.spaceId,
+      alias: () => account?.alias ?? a.alias,
+      directory: Directory('${dataDir.path}/lan'),
+      pkFor: _pairedPk,
+      onCommitted: _onLanCommit,
+    );
+    lan.onChanged = _publishLan;
+    try {
+      await setMulticastLock(true);
+      await lan.start();
+      if (!_running) {
+        await lan.stop();
+        await setMulticastLock(false);
+        return;
+      }
+      _lan = lan;
+      final manual = await db.getKv('lan.manual');
+      if (manual != null && manual.isNotEmpty) {
+        lan.manualHosts.addAll(manual.split(',').where((s) => s.isNotEmpty));
+      }
+      _publishLan();
+    } on Object {
+      await lan.stop();
+      await setMulticastLock(false);
+    }
+  }
+
+  void _publishLan() {
+    lanNow = _lan?.live().keys.toSet() ?? const {};
+    if (!_lanCtl.isClosed) _lanCtl.add(lanNow);
+  }
+
+  Future<Uint8List?> _pairedPk(String id) async {
+    final row = await (db.select(
+      db.peers,
+    )..where((t) => t.deviceId.equals(id))).getSingleOrNull();
+    if (row == null || row.isSelf || row.revoked) return null;
+    final raw = row.pk;
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final pk = b64uDecode(raw);
+      if (DeviceIdentity.deviceIdOf(pk) != id) return null;
+      return pk;
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Null: send through the relay. Empty: wait, LAN-only and nobody is here.
+  Future<List<LanSight>?> _lanRecipients() async {
+    final lan = _lan;
+    if (lan == null) return null;
+    final rows = await (db.select(
+      db.peers,
+    )..where((t) => t.isSelf.equals(false) & t.revoked.equals(false))).get();
+    final live = lan.live();
+    final ids = lanTargets(
+      mode: LanMode.parse(lanMode),
+      otherPeers: [for (final p in rows) p.deviceId],
+      live: {for (final e in live.entries) e.key: e.value.seen},
+      now: DateTime.now(),
+    );
+    if (ids == null) return null;
+    return [
+      for (final id in ids)
+        if (live[id] != null) live[id]!,
+    ];
+  }
+
+  Future<SendResult> _sendOverLan(
+    ChatItem item,
+    OutboxData ob,
+    List<LanSight> to,
+  ) async {
+    final space = _space;
+    if (space == null || to.isEmpty) {
+      throw StateError('LAN send without a peer');
+    }
+    SendResult? last;
+    for (var i = 0; i < to.length; i++) {
+      final sight = to[i];
+      final client = LanClient(
+        sight.address,
+        sight.port,
+        identity: space.identity,
+      );
+      try {
+        final lastPeer = i == to.length - 1;
+        if (item.kind == 'text') {
+          last = await sendText(
+            client,
+            space,
+            item.body ?? '',
+            itemId: item.id,
+            cancelled: () => _cancel.contains(item.id),
+          );
+        } else {
+          final state = File('${dataDir.path}/outbox/${item.id}.json');
+          var lastWrite = 0;
+          last = await sendFile(
+            client,
+            space,
+            File(ob.sourcePath ?? item.localPath!),
+            stateFile: state,
+            itemId: item.id,
+            chunkSize: chunkSize,
+            deleteState: lastPeer,
+            cancelled: () => _cancel.contains(item.id),
+            onProgress: (p) {
+              final now = _nowMs();
+              if (now - lastWrite > 250 || p.done == p.total) {
+                lastWrite = now;
+                db.updateItem(
+                  item.id,
+                  ChatItemsCompanion(progress: Value(p.done / max(1, p.total))),
+                );
+              }
+            },
+          );
+        }
+      } finally {
+        client.close();
+      }
+    }
+    return last!;
+  }
+
+  Future<void> _onLanCommit(LanCommitted d) async {
+    final space = _space;
+    if (space == null || d.senderId == account?.deviceId) return;
+    if (await db.itemById(d.itemId) != null) return;
+    final opened = await openFeedItem(space, {
+      'item_id': d.itemId,
+      'sender': d.senderId,
+      'state': 'committed',
+      'seq': 0,
+      'meta': d.metaB64,
+      'chunk_count': d.chunkCount,
+      'chunk_size': d.chunkSize,
+      'cipher_size': d.cipherSize,
+    });
+    String? path;
+    if (opened.kind != 'text') {
+      final file = await materializeLanFile(space, d, opened, downloadDir);
+      path = file.path;
+    }
+    final created = ((opened.meta!['created_at'] as num?)?.toInt() ?? 0) * 1000;
+    await db
+        .into(db.chatItems)
+        .insert(
+          ChatItemsCompanion.insert(
+            id: d.itemId,
+            direction: 'in',
+            senderId: d.senderId,
+            kind: opened.kind,
+            body: Value(opened.text),
+            fileName: Value(opened.name),
+            size: Value(opened.size),
+            sha256: Value(opened.meta!['sha256'] as String?),
+            localPath: Value(path),
+            transport: const Value('lan'),
+            state: ItemState.received,
+            progress: const Value(1),
+            createdAt: created > 0 ? created : _nowMs(),
+            receivedAt: Value(_nowMs()),
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
   }
 }
 

@@ -1,8 +1,10 @@
 package com.assassins377.selfbox
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.net.wifi.WifiManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -16,6 +18,7 @@ import kotlin.concurrent.thread
 class MainActivity : FlutterFragmentActivity() {
     private var pending: MethodChannel.Result? = null
     private var pendingSource: String? = null
+    private var multicastLock: WifiManager.MulticastLock? = null
 
     private val saveAsLauncher =
         registerForActivityResult(
@@ -43,6 +46,20 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "selfbox/lan")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "acquire" -> {
+                        multicast(true)
+                        result.success(null)
+                    }
+                    "release" -> {
+                        multicast(false)
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "selfbox/files")
             .setMethodCallHandler { call, result ->
                 if (call.method != "saveAs") {
@@ -69,6 +86,19 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                 saveAsLauncher.launch(intent)
             }
+    }
+
+    private fun multicast(hold: Boolean) {
+        val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        val lock = multicastLock ?: wm.createMulticastLock("selfbox").also {
+            it.setReferenceCounted(false)
+            multicastLock = it
+        }
+        if (hold) {
+            if (!lock.isHeld) lock.acquire()
+        } else if (lock.isHeld) {
+            lock.release()
+        }
     }
 
     private fun copyToUri(path: String, uri: Uri) {

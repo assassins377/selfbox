@@ -2,7 +2,7 @@ name: selfbox
 description: "Files and texts between my own devices (LAN + own VPS relay)."
 publish_to: 'none'
 # version: <semver>+<build number>. Android versionCode = build number.
-version: 0.1.0+1
+version: 0.1.1+2
 
 environment:
   sdk: ^3.14.2

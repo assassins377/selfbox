@@ -754,6 +754,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You'**
   String get you;
+
+  /// No description provided for @lanRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Local network'**
+  String get lanRoute;
+
+  /// No description provided for @lanRouteHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto sends directly when every other device is on this network. If one is away, the relay is used so the message is not delivered twice.'**
+  String get lanRouteHelp;
+
+  /// No description provided for @lanAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get lanAuto;
+
+  /// No description provided for @lanOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'LAN only'**
+  String get lanOnly;
+
+  /// No description provided for @lanRelay.
+  ///
+  /// In en, this message translates to:
+  /// **'Relay only'**
+  String get lanRelay;
+
+  /// No description provided for @lanAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual LAN address'**
+  String get lanAddress;
+
+  /// No description provided for @lanAddressHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'IPv4 when multicast is blocked. Separate several with spaces.'**
+  String get lanAddressHelp;
+
+  /// No description provided for @lanHere.
+  ///
+  /// In en, this message translates to:
+  /// **'on LAN'**
+  String get lanHere;
 }
 
 class _AppLocalizationsDelegate

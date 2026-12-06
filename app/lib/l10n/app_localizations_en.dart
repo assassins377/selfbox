@@ -369,4 +369,30 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get you => 'You';
+
+  @override
+  String get lanRoute => 'Local network';
+
+  @override
+  String get lanRouteHelp =>
+      'Auto sends directly when every other device is on this network. If one is away, the relay is used so the message is not delivered twice.';
+
+  @override
+  String get lanAuto => 'Auto';
+
+  @override
+  String get lanOnly => 'LAN only';
+
+  @override
+  String get lanRelay => 'Relay only';
+
+  @override
+  String get lanAddress => 'Manual LAN address';
+
+  @override
+  String get lanAddressHelp =>
+      'IPv4 when multicast is blocked. Separate several with spaces.';
+
+  @override
+  String get lanHere => 'on LAN';
 }

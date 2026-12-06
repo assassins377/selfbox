@@ -16,6 +16,7 @@ import '../protocol/codec.dart';
 import '../protocol/constants.dart';
 import '../protocol/item_id.dart';
 import '../relay/relay_client.dart';
+import 'item_transport.dart';
 
 /// Keys of "all my devices" plus this device's identity.
 class SpaceContext {
@@ -91,13 +92,18 @@ Map<String, Object?> textMetaJson(
 }
 
 /// Whether [text] fits in the relay meta limit once sealed.
-bool textFitsInMeta(String text, {required String senderDeviceId, int? createdAtSeconds}) {
+bool textFitsInMeta(
+  String text, {
+  required String senderDeviceId,
+  int? createdAtSeconds,
+}) {
   final meta = textMetaJson(
     text,
     senderDeviceId,
     createdAtSeconds ?? DateTime.now().millisecondsSinceEpoch ~/ 1000,
   );
-  return metaEnvelopeSize(utf8.encode(jsonEncode(meta)).length) <= kMaxMetaBytes;
+  return metaEnvelopeSize(utf8.encode(jsonEncode(meta)).length) <=
+      kMaxMetaBytes;
 }
 
 void _throwIfCancelled(bool Function()? cancelled) {
@@ -181,7 +187,7 @@ Object _recipientsJson(List<String>? to) => to ?? 'all';
 
 /// Short text: lives inside the encrypted meta (`text`), no chunks.
 Future<SendResult> sendText(
-  RelayClient client,
+  ItemTransport client,
   SpaceContext space,
   String text, {
   List<String>? to,
@@ -197,7 +203,8 @@ Future<SendResult> sendText(
     space.identity.deviceId,
     DateTime.now().millisecondsSinceEpoch ~/ 1000,
   );
-  if (metaEnvelopeSize(utf8.encode(jsonEncode(metaJson)).length) > kMaxMetaBytes) {
+  if (metaEnvelopeSize(utf8.encode(jsonEncode(metaJson)).length) >
+      kMaxMetaBytes) {
     throw TextTooLarge();
   }
   final meta = await encryptMeta(keys, idb, metaJson);
@@ -227,7 +234,7 @@ String _kindFor(String name) {
 /// that a restarted process continues the same item (chunks are deterministic,
 /// so re-encrypted chunks have identical hashes and PUTs stay idempotent).
 Future<SendResult> sendFile(
-  RelayClient client,
+  ItemTransport client,
   SpaceContext space,
   File file, {
   required File stateFile,
@@ -238,6 +245,7 @@ Future<SendResult> sendFile(
   int? stopAfterChunks,
   String? itemId,
   bool Function()? cancelled,
+  bool deleteState = true,
 }) async {
   final stat = await file.stat();
   final path = file.absolute.path;
@@ -304,7 +312,7 @@ Future<SendResult> sendFile(
     if (!created) ...((resp['chunks_present'] as List?) ?? []).cast<int>(),
   };
   if (!created && resp['state'] == 'committed') {
-    await stateFile.delete();
+    if (deleteState) await stateFile.delete();
     return SendResult(
       id,
       (resp['seq'] as num).toInt(),
@@ -340,7 +348,7 @@ Future<SendResult> sendFile(
   });
   _throwIfCancelled(cancelled);
   final seq = await _retry(() => client.commit(id));
-  await stateFile.delete();
+  if (deleteState) await stateFile.delete();
   return SendResult(
     id,
     seq,

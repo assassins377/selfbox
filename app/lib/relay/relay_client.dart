@@ -10,6 +10,7 @@ import 'dart:typed_data';
 
 import '../crypto/mbx_crypto.dart';
 import '../protocol/codec.dart';
+import '../transfer/item_transport.dart';
 
 class RelayException implements Exception {
   RelayException(this.status, this.code, this.message, {this.body});
@@ -36,7 +37,7 @@ class FeedPage {
   final int nextSeq;
 }
 
-class RelayClient {
+class RelayClient implements ItemTransport {
   RelayClient(this.baseUrl, {this.identity, HttpClient? http})
     : _http = http ?? (HttpClient()..connectionTimeout = connectTimeout);
 
@@ -271,6 +272,7 @@ class RelayClient {
   // --- items ---
 
   /// Returns (created, json). created=false means an idempotent repeat.
+  @override
   Future<(bool, Map<String, dynamic>)> createItem(
     Map<String, Object?> manifest,
   ) async {
@@ -282,6 +284,7 @@ class RelayClient {
       (await _send('GET', '/items/$id')).json;
 
   /// PUT one ciphertext chunk; returns HTTP status (201 stored, 200 exists).
+  @override
   Future<int> putChunk(String id, int n, Uint8List ct) async {
     final r = await _send(
       'PUT',
@@ -305,6 +308,7 @@ class RelayClient {
     return r.bytes;
   }
 
+  @override
   Future<int> commit(String id) async =>
       ((await _send('POST', '/items/$id/commit')).json['seq'] as num).toInt();
 

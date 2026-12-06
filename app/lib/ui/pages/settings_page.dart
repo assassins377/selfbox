@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app_identity.dart';
 import '../../l10n/app_localizations.dart';
 import '../../protocol/constants.dart';
+import '../providers.dart';
 import '../settings_controller.dart';
 
 class SettingsPage extends ConsumerWidget {
@@ -56,6 +57,7 @@ class SettingsPage extends ConsumerWidget {
               ],
             ),
           ),
+          if (ref.watch(accountProvider) != null) const _LanSettings(),
           const Divider(),
           ListTile(
             leading: const Icon(Icons.info_outline),
@@ -64,6 +66,68 @@ class SettingsPage extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _LanSettings extends ConsumerStatefulWidget {
+  const _LanSettings();
+
+  @override
+  ConsumerState<_LanSettings> createState() => _LanSettingsState();
+}
+
+class _LanSettingsState extends ConsumerState<_LanSettings> {
+  late final TextEditingController _manual;
+
+  @override
+  void initState() {
+    super.initState();
+    _manual = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _manual.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final engine = ref.watch(engineProvider);
+    return Column(
+      children: [
+        const Divider(),
+        ListTile(
+          leading: const Icon(Icons.wifi),
+          title: Text(l.lanRoute),
+          subtitle: Text(l.lanRouteHelp),
+          isThreeLine: true,
+          trailing: DropdownButton<String>(
+            key: const Key('lan-mode'),
+            value: engine.lanMode,
+            onChanged: (m) async {
+              if (m == null) return;
+              await engine.setLanMode(m);
+              if (mounted) setState(() {});
+            },
+            items: [
+              DropdownMenuItem(value: 'auto', child: Text(l.lanAuto)),
+              DropdownMenuItem(value: 'lan', child: Text(l.lanOnly)),
+              DropdownMenuItem(value: 'relay', child: Text(l.lanRelay)),
+            ],
+          ),
+        ),
+        ListTile(
+          title: Text(l.lanAddress),
+          subtitle: TextField(
+            controller: _manual,
+            decoration: InputDecoration(helperText: l.lanAddressHelp),
+            onSubmitted: engine.setLanManual,
+          ),
+        ),
+      ],
     );
   }
 }

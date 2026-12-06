@@ -57,7 +57,9 @@ class ChatPage extends ConsumerWidget {
 
 String previewOf(AppLocalizations l, ChatItem i) {
   if (i.state == ItemState.deleted) return l.itemDeleted;
-  return i.kind == 'text' ? (i.body ?? '') : '📎 ${i.fileName ?? l.fileGeneric}';
+  return i.kind == 'text'
+      ? (i.body ?? '')
+      : '📎 ${i.fileName ?? l.fileGeneric}';
 }
 
 String _clock(BuildContext context, int ms) =>

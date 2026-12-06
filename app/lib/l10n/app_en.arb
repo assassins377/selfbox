@@ -171,5 +171,13 @@
   "dropFiles": "Drop files to send",
   "menu": "Menu",
   "toBottom": "Scroll to latest",
-  "you": "You"
+  "you": "You",
+  "lanRoute": "Local network",
+  "lanRouteHelp": "Auto sends directly when every other device is on this network. If one is away, the relay is used so the message is not delivered twice.",
+  "lanAuto": "Auto",
+  "lanOnly": "LAN only",
+  "lanRelay": "Relay only",
+  "lanAddress": "Manual LAN address",
+  "lanAddressHelp": "IPv4 when multicast is blocked. Separate several with spaces.",
+  "lanHere": "on LAN"
 }

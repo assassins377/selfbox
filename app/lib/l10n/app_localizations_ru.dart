@@ -370,4 +370,30 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get you => 'Вы';
+
+  @override
+  String get lanRoute => 'Локальная сеть';
+
+  @override
+  String get lanRouteHelp =>
+      'Авто отправляет напрямую, когда все остальные устройства в этой сети. Если кого-то нет рядом, используется релей, чтобы сообщение не пришло дважды.';
+
+  @override
+  String get lanAuto => 'Авто';
+
+  @override
+  String get lanOnly => 'Только LAN';
+
+  @override
+  String get lanRelay => 'Только релей';
+
+  @override
+  String get lanAddress => 'Адрес в LAN вручную';
+
+  @override
+  String get lanAddressHelp =>
+      'IPv4, если multicast не ходит. Несколько адресов через пробел.';
+
+  @override
+  String get lanHere => 'в локальной сети';
 }

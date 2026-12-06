@@ -27,6 +27,13 @@ final threadProvider = StreamProvider.family<List<ChatItem>, String>(
   (ref, id) => ref.watch(engineProvider).db.watchThread(id),
 );
 
+/// Devices that answered a LAN hello (or a manual address probe).
+final lanOnlineProvider = StreamProvider<Set<String>>((ref) async* {
+  final e = ref.watch(engineProvider);
+  yield e.lanNow;
+  yield* e.lanOnline;
+});
+
 final statusProvider = StreamProvider<EngineStatus>((ref) async* {
   final e = ref.watch(engineProvider);
   yield e.status;

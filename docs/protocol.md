@@ -242,7 +242,7 @@ sig = Ed25519(device_sk, msg)
 
 ## 5. LAN (спека для P4, в P0–P2 не реализовано)
 
-Обнаружение: UDP multicast `224.0.0.179:18764` + broadcast на тот же порт + mDNS `_selfbox._tcp`. Пакет hello — JSON ≤ 1200 байт, подпись `Ed25519(sk, "MBX1-hello" || space || device || port || ts)`.
+Обнаружение: UDP multicast `224.0.0.179:18764` + broadcast на тот же порт + mDNS `_selfbox._tcp`. Пакет hello — JSON ≤ 1200 байт, подпись `Ed25519(sk, "MBX1-hello" || space || device || port || ts)`. Все части подписи — ASCII: `space` и `device` как в JSON, `port` и `ts` в десятичной записи без разделителей. `device` обязан быть `hex(SHA-256(pk)[:16])`. Сессия LAN: `Ed25519(sk, "MBX1-lan" || nonce)`, `nonce` — сырые 32 байта из ответа `/session`, не их base64.
 
 HTTP получателя на `0.0.0.0:18764` (в MVP без TLS):
 

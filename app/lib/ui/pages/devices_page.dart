@@ -750,6 +750,9 @@ class _PairedViewState extends ConsumerState<_PairedView> {
                   child: Center(child: CircularProgressIndicator()),
                 );
               }
+              final online =
+                  ref.watch(lanOnlineProvider).asData?.value ??
+                  const <String>{};
               return Column(
                 children: [
                   for (final d in snap.data!)
@@ -768,6 +771,10 @@ class _PairedViewState extends ConsumerState<_PairedView> {
                           shortId(d.deviceId),
                           if (d.isSelf) l.thisDevice,
                           if (d.revoked) l.revoked,
+                          if (!d.isSelf &&
+                              !d.revoked &&
+                              online.contains(d.deviceId))
+                            l.lanHere,
                           if (!d.revoked && d.lastSeen > 0)
                             l.lastSeen(fmtTime(context, d.lastSeen * 1000)),
                         ].join(' · '),

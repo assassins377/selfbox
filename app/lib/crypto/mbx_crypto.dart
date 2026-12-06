@@ -289,6 +289,23 @@ class DeviceIdentity {
 Uint8List authMessage(Uint8List nonce, String deviceId) =>
     concatBytes([utf8Bytes(kSigAuth), nonce, utf8Bytes(deviceId)]);
 
+/// LAN hello: "MBX1-hello" || space || device || port || ts, all ASCII.
+/// Port and timestamp are decimal, with no separator of their own: each field
+/// has a fixed shape (space and device are 32 hex chars, the prefix is fixed),
+/// so the concatenation is unambiguous.
+Uint8List helloMessage(String spaceId, String deviceId, int port, int ts) =>
+    concatBytes([
+      utf8Bytes(kSigHello),
+      utf8Bytes(spaceId),
+      utf8Bytes(deviceId),
+      utf8Bytes('$port'),
+      utf8Bytes('$ts'),
+    ]);
+
+/// LAN session: "MBX1-lan" || nonce(raw 32 bytes).
+Uint8List lanAuthMessage(Uint8List nonce) =>
+    concatBytes([utf8Bytes(kSigLan), nonce]);
+
 // ---------------------------------------------------------------------------
 // Reverse pairing (docs/protocol.md §2.2). The relay only stores the two
 // ciphertexts below; neither can be read or forged without `secret`, which is
