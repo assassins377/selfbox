@@ -113,12 +113,13 @@ class LanDiscovery {
     );
     final out = <({NetworkInterface iface, InternetAddress addr})>[];
     for (final iface in ifaces) {
-      if (lanIfaceSkipped(iface.name)) continue;
-      for (final addr in iface.addresses) {
-        if (addr.type != InternetAddressType.IPv4 || addr.isLoopback) continue;
-        out.add((iface: iface, addr: addr));
-        break;
-      }
+      final ips = [
+        for (final a in iface.addresses)
+          if (a.type == InternetAddressType.IPv4 && !a.isLoopback) a.address,
+      ];
+      if (lanIfaceSkipped(iface.name, ips)) continue;
+      if (ips.isEmpty) continue;
+      out.add((iface: iface, addr: InternetAddress(ips.first)));
     }
     return out;
   }

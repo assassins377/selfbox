@@ -104,8 +104,12 @@ void main() {
     expect(lanIfaceSkipped('lo0'), isTrue);
     expect(lanIfaceSkipped('vEthernet (WSL)'), isTrue);
     expect(lanIfaceSkipped('vEthernet (Default Switch)'), isTrue);
+    expect(lanIfaceSkipped('VMware Network Adapter VMnet1'), isTrue);
     expect(lanIfaceSkipped('VMware Network Adapter VMnet8'), isTrue);
     expect(lanIfaceSkipped('VirtualBox Host-Only Network'), isTrue);
+    expect(lanIfaceSkipped('Ethernet 3', ['192.168.56.1']), isTrue);
+    expect(lanIfaceSkipped('Ethernet 3', ['192.168.1.20']), isFalse);
+    expect(lanIfaceSkipped('Ethernet', ['192.168.56.101']), isFalse);
     expect(lanIfaceSkipped('wlan0'), isFalse);
     expect(lanIfaceSkipped('Ethernet'), isFalse);
     expect(lanIfaceSkipped('Wi-Fi'), isFalse);

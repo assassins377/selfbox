@@ -69,6 +69,18 @@ void main() {
     expect(line(input, DiagCode.lanQuiet).level, DiagLevel.warn);
   });
 
+  test('a VirtualBox host nic next to Wi-Fi is not the LAN', () {
+    final input = snap(
+      ifaces: [
+        real('Wi-Fi'),
+        const IfaceSnap('Ethernet 3', skipped: true, ips: ['192.168.56.1']),
+      ],
+    );
+    expect(line(input, DiagCode.netUp).extra, contains('Wi-Fi'));
+    expect(line(input, DiagCode.netUp).extra, contains('Ethernet 3 (vpn)'));
+    expect(line(input, DiagCode.lanQuiet).level, DiagLevel.warn);
+  });
+
   test('visible peers are counted', () {
     final peers = line(
       snap(ifaces: [real('wlan0')], lanPeers: 2),

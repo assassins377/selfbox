@@ -20,7 +20,11 @@ Future<List<IfaceSnap>> readIfaces() async {
     ];
     if (ips.isEmpty) continue;
     snaps.add(
-      IfaceSnap(iface.name, skipped: lanIfaceSkipped(iface.name), ips: ips),
+      IfaceSnap(
+        iface.name,
+        skipped: lanIfaceSkipped(iface.name, ips),
+        ips: ips,
+      ),
     );
   }
   return snaps;
