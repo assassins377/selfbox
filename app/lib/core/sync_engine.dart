@@ -1689,14 +1689,31 @@ String _kvTheme(String? raw) {
 }
 
 /// True when [path] is a file inside [dir], not [dir] itself.
-bool _pathInside(String path, String dir) {
-  final file = File(path).absolute.path;
-  final root = Directory(dir).absolute.path;
+///
+/// `/` and `\` count as the same separator. [ignoreCase] follows the Windows
+/// filesystem; keep it false on Linux and Android.
+bool pathContainedIn(String path, String dir, {bool ignoreCase = false}) {
+  final file = _normFsPath(path, ignoreCase);
+  final root = _normFsPath(dir, ignoreCase);
   if (file == root) return false;
-  final sep = Platform.pathSeparator;
-  final prefix = root.endsWith(sep) ? root : '$root$sep';
+  final prefix = root.endsWith('/') ? root : '$root/';
   return file.startsWith(prefix);
 }
+
+String _normFsPath(String p, bool ignoreCase) {
+  var s = p.replaceAll(r'\', '/');
+  if (ignoreCase) s = s.toLowerCase();
+  while (s.length > 1 && s.endsWith('/')) {
+    s = s.substring(0, s.length - 1);
+  }
+  return s;
+}
+
+bool _pathInside(String path, String dir) => pathContainedIn(
+  File(path).absolute.path,
+  Directory(dir).absolute.path,
+  ignoreCase: Platform.isWindows,
+);
 
 int _nowMs() => DateTime.now().millisecondsSinceEpoch;
 String _errText(Object e) => switch (e) {
