@@ -203,6 +203,15 @@ class SyncEngine {
   /// `auto`, `lan`, or `relay`. Loaded from kv `lan.mode`.
   String lanMode = 'auto';
 
+  /// Comma-separated IPv4 addresses from kv `lan.manual`.
+  String lanManual = '';
+
+  /// kv `ui.theme`: `system`, `light`, or `dark`.
+  String uiTheme = 'system';
+
+  /// kv `ui.locale`. Empty means follow the device language.
+  String uiLocale = '';
+
   /// Android: keep receiving while the screen is off. kv `bg.keep`.
   bool keepAwake = false;
 
@@ -260,14 +269,17 @@ class SyncEngine {
   // ------------------------------------------------------------ account
 
   Future<void> load() async {
+    uiTheme = _kvTheme(await db.getKv('ui.theme'));
+    uiLocale = await db.getKv('ui.locale') ?? '';
+    lanMode = LanMode.parse(await db.getKv('lan.mode')).wire;
+    lanManual = await db.getKv('lan.manual') ?? '';
+    keepAwake = (await db.getKv('bg.keep')) == '1';
+    launchAtLogin = (await db.getKv('desktop.autostart')) == '1';
+    hideToTray = (await db.getKv('desktop.hide')) == '1';
     final s = await secrets.read(_kAccountKey);
     if (s == null) return;
     account = Account.fromJson(jsonDecode(s) as Map<String, dynamic>);
     await _open();
-    lanMode = LanMode.parse(await db.getKv('lan.mode')).wire;
-    keepAwake = (await db.getKv('bg.keep')) == '1';
-    launchAtLogin = (await db.getKv('desktop.autostart')) == '1';
-    hideToTray = (await db.getKv('desktop.hide')) == '1';
     await db.recoverAfterRestart();
   }
 
@@ -783,7 +795,8 @@ class SyncEngine {
         .map((s) => s.trim())
         .where((s) => s.isNotEmpty)
         .toList();
-    await db.setKv('lan.manual', hosts.isEmpty ? null : hosts.join(','));
+    lanManual = hosts.join(',');
+    await db.setKv('lan.manual', hosts.isEmpty ? null : lanManual);
     final set = _lan?.manualHosts;
     if (set == null) return;
     set
@@ -1503,9 +1516,8 @@ class SyncEngine {
         return;
       }
       _lan = lan;
-      final manual = await db.getKv('lan.manual');
-      if (manual != null && manual.isNotEmpty) {
-        lan.manualHosts.addAll(manual.split(',').where((s) => s.isNotEmpty));
+      if (lanManual.isNotEmpty) {
+        lan.manualHosts.addAll(lanManual.split(',').where((s) => s.isNotEmpty));
       }
       _publishLan();
     } on Object {
@@ -1668,6 +1680,13 @@ String kindForName(String name) {
 
 String? _emptyToNull(String? s) =>
     s == null || s.trim().isEmpty ? null : s.trim();
+
+String _kvTheme(String? raw) {
+  for (final v in const ['light', 'dark', 'system']) {
+    if (raw == v) return v;
+  }
+  return 'system';
+}
 
 /// True when [path] is a file inside [dir], not [dir] itself.
 bool _pathInside(String path, String dir) {

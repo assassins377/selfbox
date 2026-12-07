@@ -216,6 +216,18 @@ void main() {
     expect(find.byKey(const Key('thread-all')), findsOneWidget);
   });
 
+  testWidgets('LAN manual address is shown from the engine', (tester) async {
+    phone(tester);
+    final e = await pairedEngine(tester);
+    e.lanManual = '192.168.1.20';
+    await tester.pumpWidget(scopeWith(e, const SelfboxApp()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settings').last);
+    await tester.pumpAndSettle();
+    final field = tester.widget<TextField>(find.byKey(const Key('lan-manual')));
+    expect(field.controller!.text, '192.168.1.20');
+  });
+
   testWidgets('wide layout: search filters the message list', (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1;

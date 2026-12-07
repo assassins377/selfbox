@@ -99,7 +99,7 @@ class _LanSettingsState extends ConsumerState<_LanSettings> {
   @override
   void initState() {
     super.initState();
-    _manual = TextEditingController();
+    _manual = TextEditingController(text: ref.read(engineProvider).lanManual);
   }
 
   @override
@@ -138,9 +138,13 @@ class _LanSettingsState extends ConsumerState<_LanSettings> {
         ListTile(
           title: Text(l.lanAddress),
           subtitle: TextField(
+            key: const Key('lan-manual'),
             controller: _manual,
             decoration: InputDecoration(helperText: l.lanAddressHelp),
-            onSubmitted: engine.setLanManual,
+            onSubmitted: (v) async {
+              await engine.setLanManual(v);
+              if (mounted) _manual.text = engine.lanManual;
+            },
           ),
         ),
       ],

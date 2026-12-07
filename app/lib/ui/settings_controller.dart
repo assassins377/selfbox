@@ -23,52 +23,42 @@ class AppSettings {
 class SettingsController extends Notifier<AppSettings> {
   static const _kTheme = 'ui.theme';
   static const _kLocale = 'ui.locale';
-  bool _touched = false;
 
   @override
   AppSettings build() {
-    _load();
-    return const AppSettings();
+    final e = ref.read(engineProvider);
+    return AppSettings(
+      themeMode: _themeMode(e.uiTheme),
+      locale: e.uiLocale.isEmpty ? null : Locale(e.uiLocale),
+    );
   }
 
-  Future<void> _load() async {
+  Future<void> _save(String key, String value) async {
     try {
-      final db = ref.read(engineProvider).db;
-      final t = await db.getKv(_kTheme);
-      final l = await db.getKv(_kLocale);
-      if (_touched) return;
-      state = AppSettings(
-        themeMode: ThemeMode.values.firstWhere(
-          (m) => m.name == t,
-          orElse: () => ThemeMode.system,
-        ),
-        locale: l == null || l.isEmpty ? null : Locale(l),
-      );
-    } on Object {
-      // no database (tests tearing down): keep defaults
-    }
-  }
-
-  void _save(String key, String? value) {
-    try {
-      ref.read(engineProvider).db.setKv(key, value).ignore();
+      await ref.read(engineProvider).db.setKv(key, value);
     } on Object {
       // ignore: settings are best-effort
     }
   }
 
-  void setThemeMode(ThemeMode mode) {
-    _touched = true;
+  Future<void> setThemeMode(ThemeMode mode) async {
     state = state.copyWith(themeMode: mode);
-    _save(_kTheme, mode.name);
+    ref.read(engineProvider).uiTheme = mode.name;
+    await _save(_kTheme, mode.name);
   }
 
-  void setLocale(Locale? locale) {
-    _touched = true;
+  Future<void> setLocale(Locale? locale) async {
     state = state.copyWith(locale: () => locale);
-    _save(_kLocale, locale?.languageCode ?? '');
+    final code = locale?.languageCode ?? '';
+    ref.read(engineProvider).uiLocale = code;
+    await _save(_kLocale, code);
   }
 }
+
+ThemeMode _themeMode(String name) => ThemeMode.values.firstWhere(
+  (m) => m.name == name,
+  orElse: () => ThemeMode.system,
+);
 
 final settingsProvider = NotifierProvider<SettingsController, AppSettings>(
   SettingsController.new,

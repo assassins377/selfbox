@@ -34,8 +34,8 @@ class _DesktopHostState extends ConsumerState<DesktopHost> {
   Future<void> _apply() async {
     if (!mounted) return;
     final engine = ref.read(engineProvider);
-    final saved = await engine.db.getKv('ui.locale');
-    final ru = saved == null || saved.isEmpty
+    final saved = engine.uiLocale;
+    final ru = saved.isEmpty
         ? Platform.localeName.toLowerCase().startsWith('ru')
         : saved == 'ru';
     await setTrayMenu(
