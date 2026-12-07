@@ -67,12 +67,12 @@ Access-лог `relayd` пишет method, *шаблон* маршрута (бе�
 
 ## Фактическая выкладка (VPS с VPN, без Docker)
 
-Сервер уже занят VPN (xray Reality на 443/tcp, hysteria2 на 443/udp, xray xhttp на 8443/tcp, sing-box, AmneziaWG, WireGuard), поэтому их порты и конфиги не трогаем, Docker не ставим (он правит iptables/FORWARD) и nginx не нужен. Всё лежит отдельно:
+Сервер уже занят VPN-сервисами, поэтому их порты и конфиги не трогаем, Docker не ставим (он правит iptables/FORWARD) и nginx не нужен. Всё лежит отдельно:
 
 - `/opt/selfbox/bin/relayd` — статический бинарь, systemd-юнит `selfbox-relayd` (пользователь `selfbox`, слушает только `127.0.0.1:18080`, данные `/opt/selfbox/data`, `MemoryMax=256M`);
-- `/opt/selfbox/bin/caddy` — статический Caddy, юнит `selfbox-caddy`, TLS на **8480/tcp** (8443 занят xray), сертификат Let's Encrypt для `<VPS_IP_с_дефисами>.sslip.io` по HTTP-01 (порт 80 открывается Caddy/certmagic только на время выдачи и продления); HTTP/3 выключен, админ-API выключен, access-логов нет;
+- `/opt/selfbox/bin/caddy` — статический Caddy, юнит `selfbox-caddy`, TLS на **8480/tcp**, сертификат Let's Encrypt для `<VPS_IP_с_дефисами>.sslip.io` по HTTP-01 (порт 80 открывается Caddy/certmagic только на время выдачи и продления); HTTP/3 выключен, админ-API выключен, access-логов нет;
 - ufw: добавлены только `80/tcp` и `8480/tcp` (комментарий `selfbox …`);
-- шаблоны: `deploy/vps/` (`Caddyfile.template`, `relayd.env.template`, юниты, `install.sh`). Секретный префикс `__SLUG__` генерируется при установке (`openssl rand -hex 8`), в репозиторий не попадает.
+- шаблоны: `deploy/vps/` (`Caddyfile.template`, `relayd.env.template`, юниты, `install.sh`). Имя хоста `__HOST__` (например `1-2-3-4.sslip.io` для IP 1.2.3.4) подставляется вручную. Секретный префикс `__SLUG__` генерируется при установке (`openssl rand -hex 8`), в репозиторий не попадает.
 
 Адрес для приложения: `https://<VPS_IP_с_дефисами>.sslip.io:8480/<slug>/v1` (хранится на боксе: `/workspace/own-app/secrets/relay-url.txt`). Всё вне `/<slug>/v1/*` и `/healthz` отвечает 404.
 
