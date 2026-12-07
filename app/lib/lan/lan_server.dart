@@ -57,6 +57,7 @@ class _Item {
     required this.chunkSize,
     required this.chunkCount,
     required this.cipherSize,
+    required this.touched,
   });
 
   final String senderId;
@@ -64,6 +65,7 @@ class _Item {
   final int chunkSize;
   final int chunkCount;
   final int cipherSize;
+  DateTime touched;
   bool committed = false;
   final present = <int>{};
 }
@@ -78,7 +80,10 @@ class LanServer {
     required this.pkFor,
     required this.onCommitted,
     bool Function()? autoAccept,
-  }) : autoAccept = autoAccept ?? _always;
+    this.itemTtl = const Duration(hours: 24),
+    DateTime Function()? clock,
+  }) : autoAccept = autoAccept ?? _always,
+       clock = clock ?? DateTime.now;
 
   final Directory directory;
   final String deviceId;
@@ -86,6 +91,10 @@ class LanServer {
   final Future<Uint8List?> Function(String deviceId) pkFor;
   final Future<void> Function(LanCommitted item) onCommitted;
   final bool Function() autoAccept;
+
+  /// Incomplete items older than this are dropped from memory and disk.
+  final Duration itemTtl;
+  final DateTime Function() clock;
 
   HttpServer? _http;
   int get port => _http?.port ?? 0;
@@ -96,6 +105,8 @@ class LanServer {
 
   Future<void> start({InternetAddress? address, int port = kLanPort}) async {
     await directory.create(recursive: true);
+    await _restore();
+    await _gc();
     _http = await HttpServer.bind(address ?? InternetAddress.anyIPv4, port);
     _http!.listen(
       (req) => _handle(req).catchError((Object e, StackTrace st) {
@@ -116,6 +127,7 @@ class LanServer {
         _jsonOk(req, 200, {'v': 1, 'device': deviceId, 'alias': alias()});
         return;
       }
+      await _gc();
       if (req.method == 'POST' && path == '/lan/v1/session') {
         await _session(req);
         return;
@@ -179,10 +191,7 @@ class LanServer {
       throw _Fail(403, 'not_paired', 'pair this device before using LAN');
     }
     final nonce = randomBytes(32);
-    _nonces[id] = _Nonce(
-      nonce,
-      DateTime.now().add(const Duration(seconds: 60)),
-    );
+    _nonces[id] = _Nonce(nonce, clock().add(const Duration(seconds: 60)));
     _jsonOk(req, 200, {'nonce': b64uEncode(nonce)});
   }
 
@@ -194,7 +203,7 @@ class LanServer {
       throw _Fail(400, 'bad_request', 'device_id and sig required');
     }
     final pending = _nonces.remove(id);
-    if (pending == null || DateTime.now().isAfter(pending.exp)) {
+    if (pending == null || clock().isAfter(pending.exp)) {
       throw _Fail(401, 'unauthorized', 'nonce expired');
     }
     final known = await pkFor(id);
@@ -212,10 +221,7 @@ class LanServer {
     );
     if (!ok) throw _Fail(401, 'bad_signature', 'bad signature');
     final token = hexEncode(randomBytes(32));
-    _sessions[token] = _Session(
-      id,
-      DateTime.now().add(const Duration(hours: 1)),
-    );
+    _sessions[token] = _Session(id, clock().add(const Duration(hours: 1)));
     _jsonOk(req, 200, {'token': token, 'expires_in': 3600});
   }
 
@@ -224,7 +230,7 @@ class LanServer {
     if (h == null || !h.startsWith('Bearer ')) return null;
     final token = h.substring(7).trim();
     final s = _sessions[token];
-    if (s == null || DateTime.now().isAfter(s.exp)) {
+    if (s == null || clock().isAfter(s.exp)) {
       _sessions.remove(token);
       return null;
     }
@@ -259,6 +265,7 @@ class LanServer {
       if (existing.metaB64 != meta || existing.senderId != sender) {
         throw _Fail(409, 'item_exists', 'different manifest');
       }
+      existing.touched = clock();
       _jsonOk(req, 200, {
         'item_id': id,
         'state': existing.committed ? 'committed' : 'uploading',
@@ -267,20 +274,24 @@ class LanServer {
       });
       return;
     }
-    _items[id] = _Item(
+    final item = _Item(
       senderId: sender,
       metaB64: meta,
       chunkSize: chunkSize,
       chunkCount: chunkCount,
       cipherSize: cipherSize,
+      touched: clock(),
     );
+    _items[id] = item;
     await Directory('${directory.path}/$id/chunks').create(recursive: true);
+    await _writeManifest(id, item);
     _jsonOk(req, 201, {'item_id': id, 'state': 'uploading'});
   }
 
   void _describe(HttpRequest req, String id) {
     final item = _items[id];
     if (item == null) throw _Fail(404, 'not_found', 'no such item');
+    item.touched = clock();
     _jsonOk(req, 200, {
       'item_id': id,
       'state': item.committed ? 'committed' : 'uploading',
@@ -300,6 +311,7 @@ class LanServer {
     if (item == null || item.senderId != sender) {
       throw _Fail(404, 'not_found', 'no such item');
     }
+    item.touched = clock();
     if (item.committed) throw _Fail(409, 'item_committed', 'already committed');
     if (n < 0 || n >= item.chunkCount) {
       throw _Fail(404, 'chunk_not_found', 'chunk index');
@@ -339,6 +351,7 @@ class LanServer {
       throw _Fail(409, 'chunks_missing', 'chunks missing');
     }
     item.committed = true;
+    item.touched = clock();
     try {
       await onCommitted(
         LanCommitted(
@@ -355,6 +368,11 @@ class LanServer {
       item.committed = false;
       throw _Fail(500, 'internal', 'receiver failed');
     }
+    try {
+      await _forgetFiles(id);
+    } on Object {
+      // The chat row is already written. The next GC drops leftover chunks.
+    }
     _jsonOk(req, 200, {'seq': 0, 'state': 'committed'});
   }
 
@@ -364,10 +382,116 @@ class LanServer {
       _jsonOk(req, 200, {'ok': true});
       return;
     }
-    _items.remove(id);
-    final dir = Directory('${directory.path}/$id');
-    if (await dir.exists()) await dir.delete(recursive: true);
+    await _drop(id);
     _jsonOk(req, 200, {'ok': true});
+  }
+
+  Directory _itemDir(String id) => Directory('${directory.path}/$id');
+
+  Future<void> _writeManifest(String id, _Item item) async {
+    final f = File('${directory.path}/$id/manifest.json');
+    await f.writeAsString(
+      jsonEncode({
+        'sender_id': item.senderId,
+        'meta': item.metaB64,
+        'chunk_size': item.chunkSize,
+        'chunk_count': item.chunkCount,
+        'cipher_size': item.cipherSize,
+        'created_ms': item.touched.millisecondsSinceEpoch,
+      }),
+    );
+  }
+
+  Future<void> _forgetFiles(String id) async {
+    final dir = _itemDir(id);
+    if (await dir.exists()) await dir.delete(recursive: true);
+  }
+
+  Future<void> _drop(String id) async {
+    _items.remove(id);
+    await _forgetFiles(id);
+  }
+
+  Future<void> _gc() async {
+    final n = clock();
+    _nonces.removeWhere((_, x) => n.isAfter(x.exp));
+    _sessions.removeWhere((_, x) => n.isAfter(x.exp));
+    final stale = [
+      for (final e in _items.entries)
+        if (n.difference(e.value.touched) >= itemTtl) e.key,
+    ];
+    for (final id in stale) {
+      try {
+        await _drop(id);
+      } on Object {
+        // Keep sweeping the rest.
+      }
+    }
+  }
+
+  Future<void> _restore() async {
+    final dirs = <Directory>[];
+    await for (final ent in directory.list(followLinks: false)) {
+      if (ent is Directory) dirs.add(ent);
+    }
+    for (final ent in dirs) {
+      final id = _base(ent.path);
+      if (!_uuid.hasMatch(id)) continue;
+      try {
+        if (!await _loadItem(id, ent)) {
+          await ent.delete(recursive: true);
+        }
+      } on Object {
+        try {
+          await ent.delete(recursive: true);
+        } on Object {
+          // Leave it for the next start.
+        }
+      }
+    }
+  }
+
+  Future<bool> _loadItem(String id, Directory dir) async {
+    final raw = File('${dir.path}/manifest.json');
+    if (!await raw.exists()) return false;
+    final j = jsonDecode(await raw.readAsString());
+    if (j is! Map) return false;
+    final sender = j['sender_id'];
+    final meta = j['meta'];
+    final createdMs = j['created_ms'];
+    final chunkSize = j['chunk_size'];
+    final chunkCount = j['chunk_count'];
+    final cipherSize = j['cipher_size'];
+    if (sender is! String ||
+        meta is! String ||
+        createdMs is! num ||
+        chunkSize is! num ||
+        chunkCount is! num ||
+        cipherSize is! num) {
+      return false;
+    }
+    final created = DateTime.fromMillisecondsSinceEpoch(createdMs.toInt());
+    if (clock().difference(created) >= itemTtl) return false;
+    final item = _Item(
+      senderId: sender,
+      metaB64: meta,
+      chunkSize: chunkSize.toInt(),
+      chunkCount: chunkCount.toInt(),
+      cipherSize: cipherSize.toInt(),
+      touched: created,
+    );
+    final chunks = Directory('${dir.path}/chunks');
+    if (await chunks.exists()) {
+      await for (final f in chunks.list(followLinks: false)) {
+        if (f is! File) continue;
+        final n = int.tryParse(_base(f.path));
+        if (n != null && n >= 0 && n < item.chunkCount) item.present.add(n);
+      }
+    } else {
+      await chunks.create(recursive: true);
+    }
+    _items[id] = item;
+    return true;
   }
 
   Future<Map<String, dynamic>> _jsonBody(HttpRequest req, int max) async {
@@ -410,6 +534,13 @@ bool _always() => true;
 final _uuid = RegExp(
   r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
 );
+
+String _base(String path) {
+  var i = path.lastIndexOf('/');
+  final j = path.lastIndexOf(r'\');
+  if (j > i) i = j;
+  return i < 0 ? path : path.substring(i + 1);
+}
 
 bool _eq(List<int> a, List<int> b) {
   if (a.length != b.length) return false;

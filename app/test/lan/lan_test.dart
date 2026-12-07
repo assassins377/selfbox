@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:selfbox/crypto/mbx_crypto.dart';
@@ -144,12 +145,27 @@ void main() {
     final inbox = Directory('${tmp.path}/inbox');
     final downloads = Directory('${tmp.path}/in');
     LanCommitted? got;
+    File? saved;
     final server = LanServer(
       directory: inbox,
       deviceId: b.deviceId,
       alias: () => 'phone',
       pkFor: (id) async => id == a.deviceId ? a.publicKey : null,
-      onCommitted: (item) async => got = item,
+      onCommitted: (item) async {
+        got = item;
+        if (item.chunkCount == 0) return;
+        final opened = await openFeedItem(spaceB, {
+          'item_id': item.itemId,
+          'sender': item.senderId,
+          'state': 'committed',
+          'seq': 0,
+          'meta': item.metaB64,
+          'chunk_count': item.chunkCount,
+          'chunk_size': item.chunkSize,
+          'cipher_size': item.cipherSize,
+        });
+        saved = await materializeLanFile(spaceB, item, opened, downloads);
+      },
     );
     await server.start(address: InternetAddress.loopbackIPv4, port: 0);
     final client = LanClient(
@@ -162,6 +178,7 @@ void main() {
       expect(sent.seq, 0);
       final item = got!;
       expect(item.senderId, a.deviceId);
+      expect(Directory('${inbox.path}/${item.itemId}').existsSync(), isFalse);
       final opened = await openFeedItem(spaceB, {
         'item_id': item.itemId,
         'sender': item.senderId,
@@ -177,6 +194,7 @@ void main() {
       final src = File('${tmp.path}/note.bin');
       await src.writeAsBytes(List<int>.generate(3000, (i) => i % 251));
       got = null;
+      saved = null;
       await sendFile(
         client,
         spaceA,
@@ -185,24 +203,13 @@ void main() {
         chunkSize: 1024,
       );
       final fileItem = got!;
-      final openedFile = await openFeedItem(spaceB, {
-        'item_id': fileItem.itemId,
-        'sender': fileItem.senderId,
-        'state': 'committed',
-        'seq': 0,
-        'meta': fileItem.metaB64,
-        'chunk_count': fileItem.chunkCount,
-        'chunk_size': fileItem.chunkSize,
-        'cipher_size': fileItem.cipherSize,
-      });
-      expect(openedFile.meta!['chunk_count'], greaterThan(1));
-      final out = await materializeLanFile(
-        spaceB,
-        fileItem,
-        openedFile,
-        downloads,
+      expect(fileItem.chunkCount, greaterThan(1));
+      expect(saved, isNotNull);
+      expect(await saved!.readAsBytes(), await src.readAsBytes());
+      expect(
+        Directory('${inbox.path}/${fileItem.itemId}').existsSync(),
+        isFalse,
       );
-      expect(await out.readAsBytes(), await src.readAsBytes());
 
       final bad = LanClient(
         InternetAddress.loopbackIPv4,
@@ -214,6 +221,140 @@ void main() {
         throwsA(isA<RelayException>().having((e) => e.status, 'status', 403)),
       );
       bad.close();
+    } finally {
+      client.close();
+      await server.close();
+      await tmp.delete(recursive: true);
+    }
+  });
+
+  test('LAN receiver restores uploaded chunks after a restart', () async {
+    final a = await DeviceIdentity.generate();
+    final b = await DeviceIdentity.generate();
+    final tmp = await Directory.systemTemp.createTemp('mbx-lan-resume-');
+    final inbox = Directory('${tmp.path}/inbox');
+    const id = '0190a000-0000-7000-8000-000000000099';
+    const manifest = {
+      'item_id': id,
+      'meta': 'YQ',
+      'chunk_size': 16,
+      'chunk_count': 2,
+      'cipher_size': 32,
+    };
+
+    Future<LanServer> boot() async {
+      final s = LanServer(
+        directory: inbox,
+        deviceId: b.deviceId,
+        alias: () => 'phone',
+        pkFor: (dev) async => dev == a.deviceId ? a.publicKey : null,
+        onCommitted: (_) async {},
+      );
+      await s.start(address: InternetAddress.loopbackIPv4, port: 0);
+      return s;
+    }
+
+    var server = await boot();
+    var client = LanClient(
+      InternetAddress.loopbackIPv4,
+      server.port,
+      identity: a,
+    );
+    try {
+      final (created, _) = await client.createItem(manifest);
+      expect(created, isTrue);
+      final ct = Uint8List.fromList(List.filled(16, 7));
+      expect(await client.putChunk(id, 0, ct), 201);
+      expect(File('${inbox.path}/$id/manifest.json').existsSync(), isTrue);
+      expect(File('${inbox.path}/$id/chunks/0').existsSync(), isTrue);
+      client.close();
+      await server.close();
+
+      server = await boot();
+      client = LanClient(
+        InternetAddress.loopbackIPv4,
+        server.port,
+        identity: a,
+      );
+      final (createdAgain, body) = await client.createItem(manifest);
+      expect(createdAgain, isFalse);
+      expect(body['state'], 'uploading');
+      expect(body['chunks_present'], [0]);
+    } finally {
+      client.close();
+      await server.close();
+      await tmp.delete(recursive: true);
+    }
+  });
+
+  test('LAN receiver drops stale items and orphan chunk dirs', () async {
+    final a = await DeviceIdentity.generate();
+    final b = await DeviceIdentity.generate();
+    final tmp = await Directory.systemTemp.createTemp('mbx-lan-ttl-');
+    final inbox = Directory('${tmp.path}/inbox');
+    var now = DateTime.utc(2026, 12, 8, 12);
+    const id = '0190a000-0000-7000-8000-0000000000aa';
+    const orphan = '0190a000-0000-7000-8000-0000000000ab';
+    const stale = '0190a000-0000-7000-8000-0000000000ac';
+    await Directory('${inbox.path}/$orphan/chunks').create(recursive: true);
+    await File('${inbox.path}/$orphan/chunks/0').writeAsBytes([1, 2, 3]);
+    await Directory('${inbox.path}/$stale/chunks').create(recursive: true);
+    await File('${inbox.path}/$stale/chunks/0').writeAsBytes([9]);
+    await File('${inbox.path}/$stale/manifest.json').writeAsString(
+      jsonEncode({
+        'sender_id': a.deviceId,
+        'meta': 'YQ',
+        'chunk_size': 16,
+        'chunk_count': 1,
+        'cipher_size': 16,
+        'created_ms': now
+            .subtract(const Duration(hours: 2))
+            .millisecondsSinceEpoch,
+      }),
+    );
+    final server = LanServer(
+      directory: inbox,
+      deviceId: b.deviceId,
+      alias: () => 'phone',
+      pkFor: (dev) async => dev == a.deviceId ? a.publicKey : null,
+      onCommitted: (_) async {},
+      itemTtl: const Duration(hours: 1),
+      clock: () => now,
+    );
+    await server.start(address: InternetAddress.loopbackIPv4, port: 0);
+    expect(Directory('${inbox.path}/$orphan').existsSync(), isFalse);
+    expect(Directory('${inbox.path}/$stale').existsSync(), isFalse);
+
+    var client = LanClient(
+      InternetAddress.loopbackIPv4,
+      server.port,
+      identity: a,
+    );
+    try {
+      const manifest = {
+        'item_id': id,
+        'meta': 'YQ',
+        'chunk_size': 16,
+        'chunk_count': 1,
+        'cipher_size': 16,
+      };
+      expect((await client.createItem(manifest)).$1, isTrue);
+      expect(
+        await client.putChunk(id, 0, Uint8List.fromList(List.filled(16, 1))),
+        201,
+      );
+      expect(File('${inbox.path}/$id/chunks/0').existsSync(), isTrue);
+
+      now = now.add(const Duration(hours: 2));
+      client.close();
+      client = LanClient(
+        InternetAddress.loopbackIPv4,
+        server.port,
+        identity: a,
+      );
+      final (created, _) = await client.createItem(manifest);
+      expect(created, isTrue);
+      expect(File('${inbox.path}/$id/chunks/0').existsSync(), isFalse);
     } finally {
       client.close();
       await server.close();
