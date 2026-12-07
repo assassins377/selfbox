@@ -46,10 +46,13 @@ List<String>? lanTargets({
 }
 
 /// Virtual and tunnel interfaces. Multicast on these is noise or a VPN leak.
+///
+/// `lo` is only the Linux loopback (`lo`, `lo0`). The Windows name
+/// "Local Area Connection" starts with the same letters and is a real NIC.
 bool lanIfaceSkipped(String name) {
   final n = name.toLowerCase();
+  if (n == 'lo' || _loDevice(n) || n.contains('loopback')) return true;
   const prefixes = [
-    'lo',
     'tun',
     'tap',
     'wg',
@@ -63,5 +66,32 @@ bool lanIfaceSkipped(String name) {
   for (final p in prefixes) {
     if (n == p || n.startsWith(p)) return true;
   }
+  const virtual = [
+    'vmware',
+    'vmnet',
+    'virtualbox',
+    'vbox',
+    'wsl',
+    'hyper-v',
+    'hyperv',
+    'bluetooth',
+    'isatap',
+    'teredo',
+    'zerotier',
+    'hamachi',
+    'npcap',
+    'wireguard',
+    'amnezia',
+    'vpn',
+  ];
+  for (final p in virtual) {
+    if (n.contains(p)) return true;
+  }
   return false;
+}
+
+bool _loDevice(String name) {
+  if (!name.startsWith('lo') || name.length < 3) return false;
+  final c = name.codeUnitAt(2);
+  return c >= 0x30 && c <= 0x39;
 }

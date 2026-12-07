@@ -10,6 +10,7 @@ import 'dart:typed_data';
 
 import '../crypto/mbx_crypto.dart';
 import '../protocol/constants.dart';
+import 'lan_bind.dart';
 import 'lan_client.dart';
 import 'lan_hello.dart';
 import 'lan_route.dart';
@@ -62,6 +63,7 @@ class LanDiscovery {
   final _peers = <String, LanSight>{};
   var _udpPort = kLanPort;
   final _sockets = <RawDatagramSocket>[];
+  final _outgoing = <RawDatagramSocket>[];
   final _subs = <StreamSubscription<RawSocketEvent>>[];
   Timer? _announce;
   Timer? _burstA;
@@ -77,7 +79,8 @@ class LanDiscovery {
   }
 
   /// [bind] forces specific addresses (loopback tests). Otherwise every
-  /// non-tunnel IPv4 interface gets its own socket.
+  /// non-tunnel IPv4 interface gets its own socket. Windows listens on
+  /// 0.0.0.0 instead, because a unicast bind misses the multicast group.
   Future<void> start({
     List<InternetAddress>? bind,
     int udpPort = kLanPort,
@@ -86,58 +89,12 @@ class LanDiscovery {
     _udpPort = udpPort == 0 ? kLanPort : udpPort;
     if (bind != null) {
       for (final addr in bind) {
-        final s = await RawDatagramSocket.bind(
-          addr,
-          udpPort,
-          reuseAddress: true,
-          reusePort: true,
-        );
-        s.broadcastEnabled = true;
-        _watch(s);
+        _watch(await _bind(addr, udpPort));
       }
+    } else if (lanListenAny(Platform.operatingSystem)) {
+      await _startWindows(udpPort);
     } else {
-      final ifaces = await NetworkInterface.list(
-        includeLinkLocal: false,
-        type: InternetAddressType.IPv4,
-      );
-      for (final iface in ifaces) {
-        if (lanIfaceSkipped(iface.name)) continue;
-        final addrs = iface.addresses.where(
-          (a) => a.type == InternetAddressType.IPv4 && !a.isLoopback,
-        );
-        if (addrs.isEmpty) continue;
-        try {
-          final s = await RawDatagramSocket.bind(
-            addrs.first,
-            udpPort,
-            reuseAddress: true,
-            reusePort: true,
-          );
-          s.broadcastEnabled = true;
-          try {
-            s.joinMulticast(InternetAddress(kMulticastGroup), iface);
-          } on Object {
-            // The socket can still send and receive unicast/broadcast.
-          }
-          _watch(s);
-        } on Object {
-          // This interface refused the port. The others may still work.
-        }
-      }
-      if (_sockets.isEmpty) {
-        final s = await RawDatagramSocket.bind(
-          InternetAddress.anyIPv4,
-          udpPort,
-          reuseAddress: true,
-        );
-        s.broadcastEnabled = true;
-        try {
-          s.joinMulticast(InternetAddress(kMulticastGroup));
-        } on Object {
-          // Broadcast hello still goes out.
-        }
-        _watch(s);
-      }
+      await _startPerInterface(udpPort);
     }
     if (udpPort == 0 && _sockets.isNotEmpty) _udpPort = _sockets.first.port;
     await _sendHello();
@@ -148,20 +105,115 @@ class LanDiscovery {
     });
   }
 
-  void _watch(RawDatagramSocket s) {
+  Future<List<({NetworkInterface iface, InternetAddress addr})>>
+  _lanIfaces() async {
+    final ifaces = await NetworkInterface.list(
+      includeLinkLocal: false,
+      type: InternetAddressType.IPv4,
+    );
+    final out = <({NetworkInterface iface, InternetAddress addr})>[];
+    for (final iface in ifaces) {
+      if (lanIfaceSkipped(iface.name)) continue;
+      for (final addr in iface.addresses) {
+        if (addr.type != InternetAddressType.IPv4 || addr.isLoopback) continue;
+        out.add((iface: iface, addr: addr));
+        break;
+      }
+    }
+    return out;
+  }
+
+  Future<RawDatagramSocket> _bind(InternetAddress addr, int port) async {
+    final s = await RawDatagramSocket.bind(
+      addr,
+      port,
+      reuseAddress: true,
+      reusePort: lanReusePort(Platform.operatingSystem),
+    );
+    try {
+      s.broadcastEnabled = true;
+    } on Object {
+      // Windows loopback and some NICs throw SocketException errno 1231
+      // (ERROR_NETWORK_UNREACHABLE) here. The socket still receives unicast.
+    }
+    return s;
+  }
+
+  Future<void> _startPerInterface(int udpPort) async {
+    for (final face in await _lanIfaces()) {
+      try {
+        final s = await _bind(face.addr, udpPort);
+        try {
+          s.joinMulticast(InternetAddress(kMulticastGroup), face.iface);
+        } on Object {
+          // The socket can still send and receive unicast and broadcast.
+        }
+        _watch(s);
+      } on Object {
+        // This interface refused the port. The others may still work.
+      }
+    }
+    if (_sockets.isEmpty) {
+      final s = await _bind(InternetAddress.anyIPv4, udpPort);
+      try {
+        s.joinMulticast(InternetAddress(kMulticastGroup));
+      } on Object {
+        // Broadcast hello still goes out.
+      }
+      _watch(s);
+    }
+  }
+
+  /// One socket on 0.0.0.0 receives the group. A second socket per interface
+  /// only sends, from that interface's address, so each NIC announces itself.
+  Future<void> _startWindows(int udpPort) async {
+    final listen = await _bind(InternetAddress.anyIPv4, udpPort);
+    final group = InternetAddress(kMulticastGroup);
+    final senders = <RawDatagramSocket>[];
+    for (final face in await _lanIfaces()) {
+      try {
+        // Membership is by this NIC's own address. joinMulticast() with no
+        // interface lets Windows pick the first adapter, often WSL, Hyper-V
+        // or VMware, and the physical LAN then stays quiet.
+        listen.setRawOption(
+          RawSocketOption(
+            kIpProtoIp,
+            kIpAddMembership,
+            windowsMulticastMembership(group.rawAddress, face.addr.rawAddress),
+          ),
+        );
+      } on Object {
+        // errno 1231: this NIC has no route. The others still join.
+      }
+      try {
+        senders.add(await _bind(face.addr, 0));
+      } on Object {
+        // This NIC can still be reached through the shared listener.
+      }
+    }
+    // The listener is first so an ephemeral request port is its port, not a
+    // sender's. Senders stay out of that role: they only announce.
+    _watch(listen, send: senders.isEmpty);
+    for (final tx in senders) {
+      _watch(tx);
+    }
+  }
+
+  void _watch(RawDatagramSocket s, {bool send = true}) {
     _sockets.add(s);
+    if (send) _outgoing.add(s);
     _subs.add(
       s.listen((event) {
         if (event != RawSocketEvent.read) return;
         final dg = s.receive();
         if (dg == null) return;
         unawaited(_onDatagram(dg.data, dg.address));
-      }),
+      }, onError: (_) {}),
     );
   }
 
   Future<void> _sendHello({bool bye = false}) async {
-    if (_closed || _sockets.isEmpty) return;
+    if (_closed || _outgoing.isEmpty) return;
     final hello = await LanHello.sign(
       identity,
       spaceId,
@@ -171,7 +223,7 @@ class LanDiscovery {
     );
     final bytes = utf8.encode(jsonEncode(hello.toJson()));
     if (bytes.length > kLanHelloMaxBytes) return;
-    for (final s in _sockets) {
+    for (final s in _outgoing) {
       try {
         s.send(bytes, InternetAddress(kMulticastGroup), _udpPort);
         s.send(bytes, InternetAddress('255.255.255.255'), _udpPort);
@@ -256,6 +308,7 @@ class LanDiscovery {
       s.close();
     }
     _subs.clear();
+    _outgoing.clear();
     _sockets.clear();
     _peers.clear();
   }

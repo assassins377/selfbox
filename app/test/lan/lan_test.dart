@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:selfbox/crypto/mbx_crypto.dart';
+import 'package:selfbox/lan/lan_bind.dart';
 import 'package:selfbox/lan/lan_client.dart';
 import 'package:selfbox/lan/lan_discovery.dart';
 import 'package:selfbox/lan/lan_files.dart';
@@ -99,7 +100,32 @@ void main() {
       isEmpty,
     );
     expect(lanIfaceSkipped('docker0'), isTrue);
+    expect(lanIfaceSkipped('lo'), isTrue);
+    expect(lanIfaceSkipped('lo0'), isTrue);
+    expect(lanIfaceSkipped('vEthernet (WSL)'), isTrue);
+    expect(lanIfaceSkipped('vEthernet (Default Switch)'), isTrue);
+    expect(lanIfaceSkipped('VMware Network Adapter VMnet8'), isTrue);
+    expect(lanIfaceSkipped('VirtualBox Host-Only Network'), isTrue);
     expect(lanIfaceSkipped('wlan0'), isFalse);
+    expect(lanIfaceSkipped('Ethernet'), isFalse);
+    expect(lanIfaceSkipped('Wi-Fi'), isFalse);
+    expect(lanIfaceSkipped('Local Area Connection'), isFalse);
+  });
+
+  test('windows listens once and does not request reusePort', () {
+    expect(lanReusePort('windows'), isFalse);
+    expect(lanReusePort('linux'), isTrue);
+    expect(lanReusePort('android'), isTrue);
+    expect(lanListenAny('windows'), isTrue);
+    expect(lanListenAny('linux'), isFalse);
+    expect(lanListenAny('android'), isFalse);
+    expect(
+      windowsMulticastMembership(
+        InternetAddress('224.0.0.179').rawAddress,
+        InternetAddress('192.168.1.20').rawAddress,
+      ),
+      [0xE0, 0x00, 0x00, 0xB3, 192, 168, 1, 20],
+    );
   });
 
   test('LAN session carries text and a file, and rejects a stranger', () async {
