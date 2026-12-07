@@ -316,17 +316,29 @@ func (s *Server) handlePutChunk(w http.ResponseWriter, r *http.Request) {
 	}
 	size := it.ExpectedChunkSize(n)
 	if r.ContentLength >= 0 && r.ContentLength != size {
+		// Unread body would stall HTTP/1.1 keep-alive; do not drain a lie.
+		w.Header().Set("Connection", "close")
 		writeErr(w, http.StatusBadRequest, "bad_chunk_size", "Content-Length must equal the expected chunk size "+strconv.FormatInt(size, 10))
 		return
 	}
+	// Blobs.Write reads size+1 to reject oversize; MaxBytesReader closes the
+	// connection if the client keeps sending after that.
+	r.Body = http.MaxBytesReader(w, r.Body, size)
 	unlock := s.chunkLock(it.ID, n)
 	defer unlock()
 	existing, err := s.Store.GetChunk(r.Context(), it.ID, n)
 	if err == nil {
 		if existing.SHA256 == want {
-			_, _ = io.Copy(io.Discard, io.LimitReader(r.Body, size))
+			if _, err := io.Copy(io.Discard, r.Body); err != nil {
+				var mbe *http.MaxBytesError
+				if errors.As(err, &mbe) {
+					writeErr(w, http.StatusRequestEntityTooLarge, "too_large", "body too large")
+					return
+				}
+			}
 			writeJSON(w, http.StatusOK, map[string]any{"n": n, "status": "exists"})
 		} else {
+			w.Header().Set("Connection", "close")
 			writeErr(w, http.StatusConflict, "chunk_conflict", "chunk already stored with a different hash")
 		}
 		return
@@ -335,6 +347,7 @@ func (s *Server) handlePutChunk(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if it.State != store.StateUploading {
+		w.Header().Set("Connection", "close")
 		writeErr(w, http.StatusConflict, "item_committed", "item already committed")
 		return
 	}

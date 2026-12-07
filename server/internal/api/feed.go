@@ -81,7 +81,10 @@ func (s *Server) handleFeed(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleEvents: GET /events, WebSocket "alarm clock". Token only in the
-// Authorization header (never in the query string, it would end up in logs).
+// Authorization header (never in the query string, it would end up in logs,
+// and never a cookie). InsecureSkipVerify skips Origin: a browser page on
+// another site cannot attach that header to a WebSocket handshake, so CSWSH
+// does not apply.
 func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	p := principal(r)
 	if s.Hub.CountWS(p.SpaceID, p.DeviceID) >= s.Cfg.MaxWSPerDevice {

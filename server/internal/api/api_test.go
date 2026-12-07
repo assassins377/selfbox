@@ -121,6 +121,23 @@ func TestIdempotentPutAndHashChecks(t *testing.T) {
 	e.expect(e.do("PUT", "/items/"+p.id+"/chunks/1", a.token, p.chunks[1], map[string]string{"X-Chunk-Sha256": sha([]byte("x"))}), 422)
 	// wrong size -> 400
 	e.expect(e.do("PUT", "/items/"+p.id+"/chunks/1", a.token, p.chunks[1][:10], map[string]string{"X-Chunk-Sha256": sha(p.chunks[1][:10])}), 400)
+	// advertised Content-Length != chunk size: 400 and drop the connection
+	{
+		req, _ := http.NewRequest("PUT", e.base+"/items/"+p.id+"/chunks/1", bytes.NewReader([]byte{1}))
+		req.Header.Set("Authorization", "Bearer "+a.token)
+		req.Header.Set("X-Chunk-Sha256", sha(p.chunks[1]))
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != 400 {
+			t.Fatalf("want 400, got %d", res.StatusCode)
+		}
+		if !res.Close {
+			t.Fatal("expected Connection: close")
+		}
+	}
 	// out of range
 	e.expect(e.do("PUT", "/items/"+p.id+"/chunks/3", a.token, p.chunks[1], map[string]string{"X-Chunk-Sha256": sha(p.chunks[1])}), 400)
 	// missing header

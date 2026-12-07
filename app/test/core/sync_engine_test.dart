@@ -283,13 +283,19 @@ void main() {
     expect(() => ProxyConfig.parse('socks5://x'), throwsFormatException);
   });
 
-  test('secret store file is 0600 and round-trips', () async {
+  test('secret store file is 0600', () async {
+    final d = await Directory.systemTemp.createTemp('sec');
+    await FileSecretStore(File('${d.path}/s.json')).write('k', 'v');
+    final mode = (await File('${d.path}/s.json').stat()).mode & 0x1ff;
+    expect(mode, 0x180);
+    await d.delete(recursive: true);
+  }, skip: Platform.isWindows);
+
+  test('secret store round-trips', () async {
     final d = await Directory.systemTemp.createTemp('sec');
     final s = FileSecretStore(File('${d.path}/s.json'));
     await s.write('k', 'v');
     expect(await s.read('k'), 'v');
-    final mode = (await File('${d.path}/s.json').stat()).mode & 0x1ff;
-    expect(mode, 0x180);
     await s.delete('k');
     expect(await s.read('k'), isNull);
     expect(jsonDecode(await File('${d.path}/s.json').readAsString()), isEmpty);
