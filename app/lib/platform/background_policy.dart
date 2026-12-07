@@ -22,3 +22,13 @@ String autostartDesktop({required String name, required String execPath}) =>
 
 String autostartFilePath(String home, String appId) =>
     '$home/.config/autostart/$appId.desktop';
+
+/// Quote [path] so WScript.Shell.Run starts that executable.
+String autostartVbs(String execPath) {
+  final escaped = execPath.replaceAll('"', '""');
+  return 'Set sh = CreateObject("WScript.Shell")\r\n'
+      'sh.Run """$escaped""", 1, False\r\n';
+}
+
+String autostartVbsPath(String appData, String appId) =>
+    '$appData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\$appId.vbs';

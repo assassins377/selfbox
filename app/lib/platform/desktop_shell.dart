@@ -1,4 +1,4 @@
-/// Applies the saved Linux tray and autostart choices once the window exists.
+/// Applies the saved tray and autostart choices once the window exists.
 ///
 /// This widget sits above [MaterialApp], so it cannot read [AppLocalizations].
 /// The menu labels follow the saved language, then the system language.
@@ -27,7 +27,7 @@ class _DesktopHostState extends ConsumerState<DesktopHost> {
   @override
   void initState() {
     super.initState();
-    if (!Platform.isLinux) return;
+    if (!desktopShell) return;
     WidgetsBinding.instance.addPostFrameCallback((_) => _apply());
   }
 

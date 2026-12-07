@@ -215,10 +215,10 @@ class SyncEngine {
   /// Android: keep receiving while the screen is off. kv `bg.keep`.
   bool keepAwake = false;
 
-  /// Linux: start this executable at login. kv `desktop.autostart`.
+  /// Linux/Windows: start this executable at login. kv `desktop.autostart`.
   bool launchAtLogin = false;
 
-  /// Linux: the close button hides the window. kv `desktop.hide`.
+  /// Linux/Windows: the close button hides the window. kv `desktop.hide`.
   bool hideToTray = false;
 
   Account? account;

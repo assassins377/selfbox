@@ -7,6 +7,15 @@
 #include <memory>
 #include <string>
 
+/// Class name of the top-level window. A second process uses this with
+/// FindWindow to present the instance that is already running.
+inline constexpr wchar_t kWindowClassName[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
+
+/// Posted by a second launch so the running window comes to the front
+/// (including when it is hidden to the tray).
+inline constexpr wchar_t kPresentMessageName[] =
+    L"com.assassins377.selfbox.present";
+
 // A class abstraction for a high DPI-aware Win32 Window. Intended to be
 // inherited from by classes that wish to specialize with custom
 // rendering and input handling

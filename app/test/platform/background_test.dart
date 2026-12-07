@@ -27,4 +27,20 @@ void main() {
   test('desktop quote escapes quotes and backslashes', () {
     expect(desktopQuote(r'a"b\c'), r'"a\"b\\c"');
   });
+
+  test('Windows autostart vbs quotes the executable path', () {
+    final text = autostartVbs(r'C:\Program Files\selfbox\selfbox.exe');
+    expect(text, contains('CreateObject("WScript.Shell")'));
+    expect(
+      text,
+      contains(r'sh.Run """C:\Program Files\selfbox\selfbox.exe""", 1, False'),
+    );
+    expect(
+      autostartVbsPath(
+        r'C:\Users\Rosa\AppData\Roaming',
+        'com.assassins377.selfbox',
+      ),
+      r'C:\Users\Rosa\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup\com.assassins377.selfbox.vbs',
+    );
+  });
 }

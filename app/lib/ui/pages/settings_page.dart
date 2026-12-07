@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app_identity.dart';
 import '../../l10n/app_localizations.dart';
 import '../../protocol/constants.dart';
+import '../../platform/desktop_channel.dart';
 import '../providers.dart';
 import '../settings_controller.dart';
 import 'diag_page.dart';
@@ -178,7 +179,7 @@ class _RuntimeSettingsState extends ConsumerState<_RuntimeSettings> {
               if (mounted) setState(() {});
             },
           ),
-        if (Platform.isLinux) ...[
+        if (desktopShell) ...[
           SwitchListTile(
             key: const Key('desk-autostart'),
             secondary: const Icon(Icons.login),

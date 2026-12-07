@@ -81,6 +81,8 @@ files=(
   app/linux/runner/my_application.cc
   app/windows/CMakeLists.txt
   app/windows/runner/main.cpp
+  app/windows/runner/flutter_window.cpp
+  app/windows/runner/win32_window.h
   app/windows/runner/Runner.rc
   server/go.mod
   README.md
