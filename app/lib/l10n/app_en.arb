@@ -107,6 +107,7 @@
   "setupAction": "Set up devices",
   "stateFailed": "Failed",
   "stateQueued": "Queued",
+  "stateSent": "Sent",
   "tapToDownload": "tap to download",
   "joinByQr": "Connect by QR",
   "modeLink": "Link",

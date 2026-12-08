@@ -248,6 +248,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stateQueued => 'Queued';
 
   @override
+  String get stateSent => 'Sent';
+
+  @override
   String get tapToDownload => 'tap to download';
 
   @override

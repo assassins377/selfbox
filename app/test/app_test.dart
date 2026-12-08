@@ -67,6 +67,15 @@ Future<SyncEngine> pairedEngine(WidgetTester tester) async {
           progress: const Value(0.4),
           createdAt: now - 1000,
         ),
+        ChatItemsCompanion.insert(
+          id: '0190a000-0000-7000-8000-000000000004',
+          direction: 'out',
+          senderId: _self,
+          kind: 'text',
+          body: const Value('already sent'),
+          state: ItemState.sent,
+          createdAt: now - 4000,
+        ),
       ]);
     });
   });
@@ -172,6 +181,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('hello from laptop'), findsOneWidget);
     expect(find.text('laptop'), findsWidgets); // sender alias
+    expect(find.text('already sent'), findsOneWidget);
+    expect(find.byKey(const Key('st-sent')), findsOneWidget);
+    expect(
+      tester.widget<Icon>(find.byKey(const Key('st-sent'))).icon,
+      Icons.done,
+    );
     expect(find.text('movie.mp4'), findsOneWidget);
     expect(find.textContaining('tap to download'), findsOneWidget);
     expect(

@@ -249,6 +249,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get stateQueued => 'В очереди';
 
   @override
+  String get stateSent => 'Отправлено';
+
+  @override
   String get tapToDownload => 'нажмите, чтобы скачать';
 
   @override

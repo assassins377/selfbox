@@ -1003,11 +1003,14 @@ class MessageBubble extends ConsumerWidget {
         ),
       ),
       ItemState.uploading => Icon(Icons.upload, size: 14, color: color),
-      ItemState.sent => Icon(
-        Icons.done_all,
-        size: 15,
-        color: color,
-        key: const Key('st-sent'),
+      ItemState.sent => Tooltip(
+        message: l.stateSent,
+        child: Icon(
+          Icons.done,
+          size: 15,
+          color: color,
+          key: const Key('st-sent'),
+        ),
       ),
       ItemState.failed => InkWell(
         onTap: () => engine.retry(i.id),

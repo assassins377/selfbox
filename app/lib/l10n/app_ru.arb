@@ -73,6 +73,7 @@
   "setupAction": "Настроить устройства",
   "stateFailed": "Ошибка",
   "stateQueued": "В очереди",
+  "stateSent": "Отправлено",
   "tapToDownload": "нажмите, чтобы скачать",
   "joinByQr": "Подключить по QR",
   "modeLink": "Ссылка",

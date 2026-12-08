@@ -533,6 +533,12 @@ abstract class AppLocalizations {
   /// **'Queued'**
   String get stateQueued;
 
+  /// No description provided for @stateSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent'**
+  String get stateSent;
+
   /// No description provided for @tapToDownload.
   ///
   /// In en, this message translates to:
